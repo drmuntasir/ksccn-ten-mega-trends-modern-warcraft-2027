@@ -1,0 +1,2098 @@
+<!DOCTYPE html><html lang="en" data-theme="light"><head><script data-bard-client-injected="true">
+  document.addEventListener('input', (event) => {
+    if (event.target && (event.target.isContentEditable || event.target.hasAttribute('contenteditable'))) {
+      const clonedDoc = document.cloneNode(true);
+      const injectedScripts = clonedDoc.querySelectorAll('[data-bard-client-injected="true"]');
+      injectedScripts.forEach(el => el.remove());
+      window.parent.postMessage({
+        type: 'inlineEdit',
+        html: '<!DOCTYPE html>\n' + clonedDoc.documentElement.outerHTML
+      }, '*');
+    }
+  });
+</script><script data-bard-client-injected="true">(function(){'use strict';window.addEventListener("message",a=>{a.data&&a.data.type==="SUPPLEMENTAL_DATA_UPDATE"&&window.dispatchEvent(new CustomEvent("supplementaldataupdate",{detail:a.data.data}))});}).call(this);
+</script><script data-bard-client-injected="true">(function(){'use strict';function k(c){c=Number(c.replace(/px$/,""));return Number.isFinite(c)?c:0}var m=new Set("SCRIPT STYLE TEMPLATE LINK META NOSCRIPT".split(" "));function n(c){var a=[],b=e=>{for(let f of e.children)m.has(f.tagName.toUpperCase())||(window.getComputedStyle(f).display==="contents"?b(f):a.push(f))};b(c);return a};var p={scrollY:0,paddingBottom:0,borderBottomWidth:0},q=0,r=0;
+function t(c=!1){var a=document.body;var b=document.documentElement;b=Math.max(a.scrollHeight,a.offsetHeight,b.offsetHeight,b.scrollHeight);var e=!!window.__gdmMeasureContentHeight;if(e){var f=[];for(h of n(a)){var g=h.getBoundingClientRect();let l=window.getComputedStyle(h);(l.position==="absolute"||l.position==="fixed")&&g.width<=1&&g.height<=1||f.push({bottom:g.bottom,width:g.width,height:g.height,marginBottom:k(l.marginBottom),h:l.position==="fixed"})}var h=f}else h=[];e?(a=window.getComputedStyle(a),
+a={scrollY:window.scrollY||0,paddingBottom:k(a.paddingBottom),borderBottomWidth:k(a.borderBottomWidth)}):a=p;if(e){e=a.paddingBottom===0&&a.borderBottomWidth===0;f=0;g=!1;for(var d of h){if(d.h)continue;if(d.width===0&&d.height===0)continue;h=d.bottom+(e?0:d.marginBottom);if(!g||h>f)f=h,g=!0}g&&(d=Math.ceil(f+a.scrollY+a.paddingBottom+a.borderBottomWidth),b=d>0?d:b)}d=document.documentElement.scrollWidth||document.body.scrollWidth;b>0&&d>0&&(c||b!==q||d!==r)&&(q=b,r=d,window.parent.postMessage({type:"contentDimensions",
+height:b,width:d},"*"))}var u=0;function v(){u||(u=typeof window.requestAnimationFrame==="function"?window.requestAnimationFrame(()=>{u=0;t()}):setTimeout(()=>{u=0;t()},16))}
+window.addEventListener("load",()=>{t(!0);setTimeout(()=>{t(!0)},500);if(window.ResizeObserver){let c=new WeakSet,a=new ResizeObserver(()=>{t()}),b=()=>{c.has(document.body)||(c.add(document.body),a.observe(document.body));for(let e of n(document.body))c.has(e)||(c.add(e),a.observe(e))};b();(new MutationObserver(()=>{b();v()})).observe(document.body,{attributes:!0,childList:!0,subtree:!0})}else(new MutationObserver(v)).observe(document.body,{attributes:!0,childList:!0,subtree:!0,characterData:!0})});}).call(this);
+</script><script data-bard-client-injected="true">
+let realOriginalGetUserMedia = null;
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+  realOriginalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+}
+
+(function() {
+  if (navigator.mediaDevices && navigator.mediaDevices.__proto__) {
+    try {
+      Object.defineProperty(navigator.mediaDevices.__proto__, 'getUserMedia', {
+        get: function() {
+          return undefined; // Or throw an error
+        },
+        configurable: false
+      });
+    } catch (error) {
+      console.error("Error defining prototype getter:", error);
+    }
+  }
+})();
+
+(function() {
+  const pendingMediaResolvers = {};
+  let nextMediaPromiseId = 0;
+
+  function requestMediaPermissions(constraints) {
+    const mediaPromiseId = nextMediaPromiseId++;
+    const promise = new Promise((resolve, reject) => {
+      pendingMediaResolvers[mediaPromiseId] = (granted) => {
+        delete pendingMediaResolvers[mediaPromiseId];
+        resolve(granted);
+      };
+    });
+
+    window.parent.postMessage({
+      type: 'requestMediaPermission',
+      constraints: constraints,
+      promiseId: mediaPromiseId,
+    }, '*');
+
+    return promise;
+  }
+
+  let originalGetUserMedia = realOriginalGetUserMedia;
+
+  function interceptGetUserMedia() {
+    if (navigator.mediaDevices) {
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: function(constraints) {
+          return requestMediaPermissions(constraints).then((granted) => {
+            if (granted) {
+              if (originalGetUserMedia) {
+                return originalGetUserMedia(constraints);
+              } else {
+                throw new Error("Original getUserMedia not available.");
+              }
+            } else {
+              throw new DOMException('Permission denied', 'NotAllowedError');
+            }
+          });
+        },
+        writable: false,
+        configurable: false
+      });
+    }
+  }
+
+  interceptGetUserMedia();
+
+  const observer = new MutationObserver(function(mutationsList, observer) {
+    for (const mutation of mutationsList) {
+      if (mutation.type === 'reconfigured' && mutation.name === 'getUserMedia' && mutation.object === navigator.mediaDevices) {
+        interceptGetUserMedia();
+      } else if (mutation.type === 'attributes' && mutation.attributeName === 'getUserMedia' && mutation.target === navigator.mediaDevices) {
+        interceptGetUserMedia();
+      } else if (mutation.type === 'childList' && mutation.addedNodes) {
+        mutation.addedNodes.forEach(node => {
+          if (node === navigator.mediaDevices) {
+            interceptGetUserMedia();
+          }
+        });
+      }
+    }
+  });
+
+  function interceptSpeechRecognition() {
+    if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
+      return;
+    }
+
+    const OriginalSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const SpeechRecognitionWrapper = function(...args) {
+      const recognizer = new OriginalSpeechRecognition(...args);
+      const originalStart = recognizer.start.bind(recognizer);
+
+      recognizer.start = function() {
+        requestMediaPermissions({ audio: true }).then(granted => {
+          if (granted) {
+            originalStart();
+          } else {
+            const errorEvent = new SpeechRecognitionErrorEvent('error');
+            errorEvent.error = 'not-allowed'; // This is the standard error for permission denial.
+            recognizer.dispatchEvent(errorEvent);
+          }
+        });
+      };
+
+      return recognizer;
+    };
+
+    SpeechRecognitionWrapper.prototype = OriginalSpeechRecognition.prototype;
+    SpeechRecognitionWrapper.prototype.constructor = SpeechRecognitionWrapper;
+
+    if (window.SpeechRecognition) {
+      window.SpeechRecognition = SpeechRecognitionWrapper;
+    }
+    if (window.webkitSpeechRecognition) {
+      window.webkitSpeechRecognition = SpeechRecognitionWrapper;
+    }
+  }
+
+  interceptSpeechRecognition();
+
+  window.addEventListener('message', function(event) {
+    if (event.data) {
+      if (event.data.type === 'resolveMediaPermission') {
+        const { promiseId, granted } = event.data;
+        if (pendingMediaResolvers[promiseId]) {
+          pendingMediaResolvers[promiseId](granted);
+        }
+      }
+    }
+  });
+
+})();</script><script ws-interception-config="{&quot;parentOrigin&quot;:&quot;https://gemini.google.com&quot;,&quot;proxiedDomains&quot;:[]}" data-bard-client-injected="true">(function(){'use strict';var u=typeof Object.defineProperties=="function"?Object.defineProperty:function(b,d,e){if(b==Array.prototype||b==Object.prototype)return b;b[d]=e.value;return b};function v(b){b=["object"==typeof globalThis&&globalThis,b,"object"==typeof window&&window,"object"==typeof self&&self,"object"==typeof global&&global];for(var d=0;d<b.length;++d){var e=b[d];if(e&&e.Math==Math)return e}throw Error("Cannot find global object");}var w=v(this);
+function y(b,d){if(d)a:{var e=w;b=b.split(".");for(var h=0;h<b.length-1;h++){var k=b[h];if(!(k in e))break a;e=e[k]}b=b[b.length-1];h=e[b];d=d(h);d!=h&&d!=null&&u(e,b,{configurable:!0,writable:!0,value:d})}}function z(b){function d(h){return b.next(h)}function e(h){return b.throw(h)}return new Promise(function(h,k){function m(n){n.done?h(n.value):Promise.resolve(n.value).then(d,e).then(m,k)}m(b.next())})}y("globalThis",function(b){return b||w});/*
+
+ Copyright The Closure Library Authors.
+ SPDX-License-Identifier: Apache-2.0
+*/
+function A(b,d){function e(){}e.prototype=d.prototype;b.i=d.prototype;b.prototype=new e;b.prototype.constructor=b;b.h=function(h,k,m){for(var n=Array(arguments.length-2),p=2;p<arguments.length;p++)n[p-2]=arguments[p];return d.prototype[k].apply(h,n)}};function B(b,d,e="*"){function h(a){if(typeof a==="string")return F.encode(a).buffer;if(a instanceof ArrayBuffer)return a.slice(0);if(ArrayBuffer.isView(a))return a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength);throw Error("Invalid data type");}function k(a){a=h(a);var f={type:"send",data:new Uint8Array(a)},g;(g=r)==null||g.postMessage(f,[a])}function m(){if(!r)throw Error("Data port not captured yet.");r.onmessage=a=>{if(a.data.type==="message"){a=new MessageEvent("message",{data:G.decode(a.data.data)});
+let f;(f=c.onmessage)==null||f.call(c,a);c.dispatchEvent(a)}}}function n(){if(!t)throw Error("Control port not captured yet.");t.onmessage=a=>{switch(a.data.type){case "open":l=1;var f=new Event("open"),g;(g=c.onopen)==null||g.call(c,f);c.dispatchEvent(f);q.forEach(H=>{k(H)});q=[];break;case "close":g=a.data;l=3;g=new CloseEvent("close",{code:g.code,reason:g.reason,wasClean:g.wasClean});(f=c.onclose)==null||f.call(c,g);c.dispatchEvent(g);break;case "error":l=3;f=new Event("error");let x;(x=c.onerror)==
+null||x.call(c,f);c.dispatchEvent(f)}}}function p(a){return z(function*(){var f=new MessageChannel;t=f.port1;var g=new MessageChannel;r=g.port1;n();m();window.parent.postMessage({type:"websocket_open",portOrdering:["control","data"],url:b,protocols:a||[],connectionId:I},e,[f.port2,g.port2])}())}var c=Reflect.construct(EventTarget,[],new.target);c.CONNECTING=0;c.OPEN=1;c.CLOSING=2;c.CLOSED=3;c.url=b;c.binaryType="arraybuffer";c.protocol="";c.extensions="";var l=0,t=null,r=null,q=[],F=new TextEncoder,
+G=new TextDecoder;c.onopen=null;c.onmessage=null;c.onclose=null;c.onerror=null;Object.defineProperty(c,"readyState",{get:()=>l,enumerable:!0,configurable:!0});Object.defineProperty(c,"bufferedAmount",{get:()=>{var a=0;q.forEach(f=>{a+=typeof f==="string"?f.length:f.byteLength});return a},enumerable:!0,configurable:!0});var I=function(){var a;return((a=globalThis.crypto)==null?0:a.randomUUID)?globalThis.crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,f=>{var g=Math.random()*
+16|0;return(f==="x"?g:g&3|8).toString(16)})}();c.send=a=>{if(l===1)a instanceof Blob?a.arrayBuffer().then(f=>{k(f)}):k(a);else if(l===0)if(typeof a==="string")q.push(a);else if(a instanceof ArrayBuffer||ArrayBuffer.isView(a))q.push(h(a));else throw Error("Sending Blob is not supported before the connection is open.");else console.debug("WebSocket send called in CLOSING or CLOSED state; ignored.")};c.close=(a=1E3,f="")=>{if(l!==2&&l!==3){l=2;a={type:"close",code:a,reason:f,wasClean:a===1E3};var g;
+(g=t)==null||g.postMessage(a)}};Promise.resolve().then(()=>p(d));return c}A(B,EventTarget);var C=document.currentScript,D=C==null?void 0:C.getAttribute("ws-interception-config");if(!D)throw Error("WebSocket Interceptor: Missing ws-interception-config attribute in the script tag.");var E=JSON.parse(D);if(!E.parentOrigin||typeof E.parentOrigin!=="string")throw Error("WebSocket Interceptor: Invalid parentOrigin in ws-interception-config");
+(function(b){var d=Object.getOwnPropertyDescriptor(window,"WebSocket");if(!d||d.writable||d.configurable)d=Object.assign(function(e,h){try{let k=(new URL(e)).hostname;if(b.proxiedDomains.some(m=>k===m||k.endsWith(`.${m}`)))return new B(e,h,b.parentOrigin)}catch(k){throw window.parent.postMessage({type:"websocket_blocked",url:e,reason:"blocked_invalid_url"},b.parentOrigin),new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");}window.parent.postMessage({type:"websocket_blocked",
+url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");},{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3}),Object.defineProperty(window,"WebSocket",{value:d,writable:!1,configurable:!1})})({proxiedDomains:E.proxiedDomains||[],parentOrigin:E.parentOrigin});}).call(this);
+</script><script data-bard-client-injected="true">((function(modelInformation) {
+  const originalFetch = window.fetch;
+  // TODO: b/421908508 - Move these out of the script and match all generative AI model calls.
+  let googleLlmBaseApiUrls = [
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':streamGenerateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predict',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predictLongRunning',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageEditModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageTransformModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predict',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predictLongRunning',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.ttsModelName + ':generateContent',
+  ];
+  modelInformation.deprecatedTextModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+    );
+  });
+  modelInformation.deprecatedImageModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predict',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predictLongRunning',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+  modelInformation.deprecatedGenerateImageModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+  modelInformation.deprecatedImageTransformModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+
+  const pendingFetchResolvers = {};
+  let nextPromiseId = 0;
+
+  function handleStringInput(input, optionsArgument) {
+    const actualUrl = input;
+    const fetchCallArgs = [actualUrl, optionsArgument];
+    const effectiveOptions = optionsArgument || {};
+    const bodyForApiKeyCheck = effectiveOptions.body;
+    const bodyForPostMessage = effectiveOptions.body;
+    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
+  }
+
+  function handleRequestInput(input, optionsArgument) {
+    const actualUrl = input.url;
+    const fetchCallArgs = [input, optionsArgument];
+    const effectiveOptions = { method: input.method, headers: new Headers(input.headers) };
+    let bodyForApiKeyCheck;
+    let bodyForPostMessage;
+
+    if (optionsArgument) {
+      if (optionsArgument.method) effectiveOptions.method = optionsArgument.method;
+      if (optionsArgument.headers) effectiveOptions.headers = new Headers(optionsArgument.headers);
+      if ('body' in optionsArgument) {
+        bodyForApiKeyCheck = optionsArgument.body;
+        bodyForPostMessage = optionsArgument.body;
+      } else {
+        bodyForApiKeyCheck = undefined;
+        bodyForPostMessage = input.body;
+      }
+    } else {
+      bodyForApiKeyCheck = undefined;
+      bodyForPostMessage = input.body;
+    }
+    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
+  }
+
+  window.fetch = function(input, optionsArgument) {
+    let actualUrl;
+    let fetchCallArgs;
+    let effectiveOptions = {};
+    let bodyForApiKeyCheck;
+    let bodyForPostMessage;
+
+    if (typeof input === 'string') {
+      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleStringInput(input, optionsArgument));
+    } else if (input instanceof Request) {
+      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleRequestInput(input, optionsArgument));
+    } else {
+      return originalFetch.apply(window, [input, optionsArgument]);
+    }
+
+    effectiveOptions.method = effectiveOptions.method || 'GET';
+    if (!effectiveOptions.headers) {
+      effectiveOptions.headers = new Headers();
+    }
+
+
+    if (typeof actualUrl === 'string' && googleLlmBaseApiUrls.some((url) => actualUrl.startsWith(url))) {
+      let apiKeyIsNull = true;
+
+      const regex = new RegExp("models/([^:]+)");
+      const modelNameMatch = actualUrl.match(regex);
+      const modelName = modelNameMatch ? modelNameMatch[1] : 'unspecified';
+
+
+      try {
+        const urlObject = new URL(actualUrl);  // Use URL object for robust parsing
+        const apiKeyParam = urlObject.searchParams.get('key');
+        if (apiKeyParam) {
+          apiKeyIsNull = false;
+        }
+      } catch (e) {
+        // Continue checks even if URL parsing fails
+      }
+
+      if (apiKeyIsNull && effectiveOptions.headers) {
+        const h = new Headers(effectiveOptions.headers);
+        const apiKeyHeaderValue = h.get('X-API-Key') || h.get('x-api-key');
+        if (apiKeyHeaderValue) {
+          apiKeyIsNull = false;
+          return originalFetch.apply(window, fetchCallArgs);
+        }
+      }
+
+      if (apiKeyIsNull && effectiveOptions.method && ['POST', 'PUT', 'PATCH'].includes(effectiveOptions.method.toUpperCase()) && typeof bodyForApiKeyCheck === 'string') {
+        try {
+          const bodyData = JSON.parse(bodyForApiKeyCheck);
+          if (bodyData && bodyData.apiKey) {
+            apiKeyIsNull = false;
+            return originalFetch.apply(window, fetchCallArgs);
+          }
+        } catch (e) {
+          // Ignore JSON parsing errors
+        }
+      }
+
+      if(apiKeyIsNull) {
+        const promiseId = nextPromiseId++;
+        const promise = new Promise((resolve) => {
+          pendingFetchResolvers[promiseId] = (resolvedResponse) => {
+            delete pendingFetchResolvers[promiseId];
+            resolve(resolvedResponse);
+          };
+        });
+
+        let serializedBodyForPostMessage;
+        if (typeof bodyForPostMessage === 'string' || bodyForPostMessage == null) {
+            serializedBodyForPostMessage = bodyForPostMessage;
+        } else if (bodyForPostMessage instanceof ReadableStream) {
+            serializedBodyForPostMessage = null;
+        } else {
+            try {
+                serializedBodyForPostMessage = JSON.stringify(bodyForPostMessage);
+            } catch (e) {
+                serializedBodyForPostMessage = null;
+            }
+        }
+
+        const messageOptions = {
+            method: effectiveOptions.method,
+            headers: Object.fromEntries(new Headers(effectiveOptions.headers).entries()),
+            body: serializedBodyForPostMessage
+        };
+
+        window.parent.postMessage({
+          type: 'requestFetch',
+          url: actualUrl,
+          modelName: modelName,
+          options: messageOptions,
+          promiseId: promiseId,
+        }, '*');
+
+        return promise;
+      }
+      return originalFetch.apply(window, fetchCallArgs);
+    }
+    return originalFetch.apply(window, fetchCallArgs);
+  };
+
+  window.addEventListener('message', function(event) {
+    if (event.data && event.data.type === 'resolveFetch') {
+      const { promiseId, response } = event.data;
+      if (pendingFetchResolvers[promiseId]) {
+        try {
+          const reconstructedResponse = new Response(response.body, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: new Headers(response.headers),
+          });
+          pendingFetchResolvers[promiseId](reconstructedResponse);
+        } catch (error) {
+          pendingFetchResolvers[promiseId](new Response(null, { status: 500, statusText: "Interceptor Response Reconstruction Error" }));
+        }
+      }
+    }
+  });
+
+}))({"textModelName":"gemini-3.5-flash-lite","imageModelName":"imagen-4.0-generate-001","imageEditModelName":"gemini-3.1-flash-image","imageTransformModelName":"gemini-3-pro-image","videoModelName":"veo-2.0-generate-001","ttsModelName":"gemini-2.5-flash-preview-tts","deprecatedTextModelNames":["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-flash-preview-04-17","gemini-2.5-flash-preview-05-20","gemini-2.5-flash-preview-09-2025","gemini-3-flash-preview","gemini-3.8-flash"],"deprecatedImageModelNames":["imagen-3.0-generate-001","imagen-3.0-generate-002"],"deprecatedGenerateImageModelNames":["gemini-2.5-flash-image-preview","gemini-2.5-flash-image","gemini-3.1-flash-image-preview"],"deprecatedImageTransformModelNames":["gemini-3-pro-image-preview-11-2025"]})</script><script data-bard-client-injected="true">(function() {
+  const OVERLAY_SELECTOR =
+    'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]';
+
+  function isVisibleOverlay(element) {
+    if (element.closest('[hidden], [aria-hidden="true"], [inert]')) {
+      return false;
+    }
+    if (window.getComputedStyle(element).visibility === 'hidden') {
+      return false;
+    }
+    for (let cur = element; cur; cur = cur.parentElement) {
+      if (window.getComputedStyle(cur).display === 'none') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function hasOpenOverlay() {
+    const candidates = document.querySelectorAll(OVERLAY_SELECTOR);
+    for (let i = 0; i < candidates.length; i++) {
+      if (isVisibleOverlay(candidates[i])) {
+        return true;
+      }
+    }
+    try {
+      if (document.querySelector('[popover]:popover-open')) {
+        return true;
+      }
+    } catch (e) {
+      // Ignore engines that do not support :popover-open.
+    }
+    return false;
+  }
+
+  function isNonEmptySearchInput(target) {
+    return (
+      Boolean(target) &&
+      target.tagName === 'INPUT' &&
+      typeof target.type === 'string' &&
+      target.type.toLowerCase() === 'search' &&
+      typeof target.value === 'string' &&
+      target.value.length > 0
+    );
+  }
+
+  function shouldIgnoreEscape(event) {
+    return (
+      event.key !== 'Escape' ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.isComposing ||
+      event.repeat ||
+      event.keyCode === 229 ||
+      isNonEmptySearchInput(event.target)
+    );
+  }
+
+  let shouldIgnoreCaptureState = false;
+
+  window.addEventListener(
+    'keydown',
+    function(event) {
+      if (event.key === 'Escape') {
+        shouldIgnoreCaptureState =
+          hasOpenOverlay() || isNonEmptySearchInput(event.target);
+      }
+    },
+    {capture: true},
+  );
+
+  window.addEventListener('keydown', function(event) {
+    if (
+      shouldIgnoreEscape(event) ||
+      event.defaultPrevented ||
+      shouldIgnoreCaptureState
+    ) {
+      return;
+    }
+    const wasBlockedOnCapture = shouldIgnoreCaptureState;
+    queueMicrotask(function() {
+      if (event.defaultPrevented || wasBlockedOnCapture) {
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({'type': 'escapeKey'}, '*');
+      }
+    });
+  });
+})();</script><script data-bard-client-injected="true">(function() {
+  function normalizeSlug(str) {
+    try {
+      return str
+        .trim()
+        .toLowerCase()
+        .replace(/[^p{L}p{N}s_-]/gu, '')
+        .replace(/s+/g, '-');
+    } catch (e) {
+      return str
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9s_-]/g, '')
+        .replace(/s+/g, '-');
+    }
+  }
+
+  function findTargetElement(hash) {
+    if (!hash || hash === '#') {
+      return null;
+    }
+    const rawId = hash.startsWith('#') ? hash.slice(1) : hash;
+    let decodedId = rawId;
+    try {
+      decodedId = decodeURIComponent(rawId);
+    } catch (e) {
+      // Ignore URI malformed errors.
+    }
+
+    // 1. Direct ID match (raw and decoded).
+    let target = document.getElementById(rawId) || document.getElementById(decodedId);
+    if (target) {
+      return target;
+    }
+
+    // 2. Name attribute match (<a name="...">).
+    try {
+      if (typeof CSS !== 'undefined' && CSS.escape) {
+        target =
+          document.querySelector('[name="' + CSS.escape(rawId) + '"]') ||
+          document.querySelector('[name="' + CSS.escape(decodedId) + '"]');
+      } else {
+        const namedElements = document.getElementsByName(rawId);
+        if (namedElements && namedElements.length > 0) {
+          return namedElements[0];
+        }
+      }
+    } catch (e) {
+      // Ignore querySelector syntax errors.
+    }
+    if (target) {
+      return target;
+    }
+
+    // 3. Match heading text by slug (for Markdown TOCs where headings lack explicit IDs).
+    const targetSlug = normalizeSlug(decodedId);
+    if (targetSlug) {
+      for (const heading of document.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+        if (normalizeSlug(heading.textContent || '') === targetSlug) {
+          return heading;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  document.addEventListener('click', function(event) {
+    const target = event.target;
+    const anchor = target && typeof target.closest === 'function' ? target.closest('a') : null;
+    if (!anchor) {
+      return;
+    }
+
+    const href = anchor.getAttribute('href');
+    if (
+      !href ||
+      href.trim().toLowerCase().startsWith('javascript:') ||
+      anchor.hasAttribute('download')
+    ) {
+      return;
+    }
+
+    // Check if the link is an in-page hash / anchor link.
+    if (href.startsWith('#')) {
+      event.preventDefault();
+      const targetElement = findTargetElement(href);
+      if (targetElement) {
+        targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
+      }
+      return;
+    }
+
+    // Check if the URL has the same origin/pathname but with a hash.
+    try {
+      const url = new URL(anchor.href, window.location.href);
+      if (
+        url.hash &&
+        url.origin === window.location.origin &&
+        url.pathname === window.location.pathname
+      ) {
+        event.preventDefault();
+        const targetElement = findTargetElement(url.hash);
+        if (targetElement) {
+          targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
+        }
+        return;
+      }
+    } catch (e) {
+      // Fall through if URL parsing fails.
+    }
+
+    // For all external or full navigation links, prevent iframe-level navigation
+    // (which breaks in AGSA WebView or sandboxed iframes) and ensure they open
+    // safely in a new tab/window.
+    if (anchor.target !== '_blank') {
+      event.preventDefault();
+      window.open(anchor.href, '_blank', 'noopener,noreferrer');
+    }
+  }, {capture: true});
+})();</script><script data-bard-client-injected="true">(function(){'use strict';function a(){window.parent.postMessage({type:"interaction"},"*")}window.addEventListener("click",a,{capture:!0,passive:!0});window.addEventListener("touchstart",a,{capture:!0,passive:!0});window.addEventListener("keydown",a,{capture:!0,passive:!0});}).call(this);
+</script><script data-bard-client-injected="true">(function() {
+  const originalConsoleLog = console.log;
+  const originalConsoleError = console.error;
+
+    /**
+   * Normalizes an error event or a promise rejection reason into a structured error object.
+   * @param {*} errorEventOrReason The error object or reason.
+   * @return {object} Structured error data { message, name, stack }.
+   */
+  function getErrorObject(errorEventOrReason) {
+    if (errorEventOrReason instanceof Error) {
+      return {
+        message: errorEventOrReason.message,
+        name: errorEventOrReason.name,
+        stack: errorEventOrReason.stack,
+      };
+    }
+    // Fallback for non-Error objects.
+    try {
+      return {
+        message: JSON.stringify(errorEventOrReason),
+        name: 'UnknownErrorType',
+        stack: null,
+      };
+    } catch (e) {
+      return {
+        message: String(errorEventOrReason),
+        name: 'UnknownErrorTypeNonStringifiable',
+        stack: null,
+      };
+    }
+  }
+
+  /**
+   * Converts an array of arguments (from log/error) into a single string.
+   * Handles Error objects specially to include their message and stack.
+   * @param {Array<*>} args - Arguments passed to console methods.
+   * @return {string} A string representation of the arguments.
+   */
+  function stringifyArgs(args) {
+    return args
+      .map((arg) => {
+        if (arg instanceof Error) {
+          const {message, stack} = arg;
+          return `Error: ${message}${stack ? ('\nStack: ' + stack) : ''}`;
+        }
+        if (typeof arg === 'object' && arg !== null) {
+          try {
+            return JSON.stringify(arg);
+          } catch (error) {
+            return '[Circular Object]';
+          }
+        } else {
+          return String(arg);
+        }
+      })
+      .join(' ');
+  }
+
+  console.log = function(...args) {
+    const logString = stringifyArgs(args);
+    window.parent.postMessage({ type: 'log', message: logString }, '*');
+    originalConsoleLog.apply(console, args);
+  };
+
+  console.error = function(...args) {
+    let errorData;
+    if (args.length > 0 && args[0] instanceof Error) {
+      const err = args[0];
+      // If the first arg is an Error, capture its details.
+      errorData = {
+        type: 'error',
+        source: 'CONSOLE_ERROR',
+        ...getErrorObject(err),
+        rawArgsString: stringifyArgs(args.slice(1)),
+        timestamp: new Date().toISOString(),
+      };
+    } else {
+      // If not an Error object, treat all args as a general error message.
+      errorData = {
+        type: 'error',
+        source: 'CONSOLE_ERROR',
+        message: stringifyArgs(args),
+        name: 'ConsoleLoggedError',
+        stack: null,
+        timestamp: new Date().toISOString(),
+      };
+    }
+    window.parent.postMessage(errorData, '*');
+    originalConsoleError.apply(console, args);
+  };
+
+  // Listen for global unhandled synchronous errors.
+  window.addEventListener('error', function(event) {
+    const errorDetails = event.error ? getErrorObject(event.error) : {
+      message: event.message,
+      name: 'GlobalError',
+      stack: null,
+      filename: event.filename,
+      lineno: event.lineno,
+      colno: event.colno,
+    };
+
+    window.parent.postMessage({
+      type: 'error',
+      source: 'global',
+      ...errorDetails,
+      message: errorDetails.message || event.message,
+      timestamp: new Date().toISOString(),
+    }, '*');
+  });
+
+  // Listen for unhandled promise rejections (asynchronous errors).
+  window.addEventListener('unhandledrejection', function(event) {
+    const errorDetails = getErrorObject(event.reason);
+
+    window.parent.postMessage({
+      type: 'error',
+      source: 'unhandledrejection',
+      ...errorDetails,
+      message: errorDetails.message || 'Unhandled Promise Rejection',
+      timestamp: new Date().toISOString(),
+    }, '*');
+  });
+
+})();</script><script data-bard-client-injected="true">((function(theme) {
+    function applyTheme(theme) {
+      const root = document.querySelector(':root');
+      if (root) {
+        root.dataset['theme'] = theme;
+      }
+    }
+
+    // Listen for messages from the parent window.
+    window.addEventListener("message", (event) => {
+      if (event.data && event.data.type === 'APPLY_THEME' && (event.data.theme === "light" || event.data.theme === "dark")) {
+        applyTheme(event.data.theme);
+      }
+    });
+
+    if (theme) {
+      applyTheme(theme);
+    }
+  }))("light")</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Three Interlocking Digital Fractures Undermine Perimeter, Cryptographic, and Cyber-Agentic Defense Entering 2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F8F9FA;
+    --bg-badge: #FCE8E6;
+    --text-primary: #1B1C1D;
+    --text-secondary: #575B5F;
+    --border-line: #C4C7C5;
+    --divider-line: #E0E3E1;
+    --grid-line: #EAECEF;
+    --bar-track: #F1F3F4;
+
+    --accent-red: #D93025;
+    --accent-red-soft: rgba(217, 48, 37, 0.12);
+    --accent-blue: #1A73E8;
+    --accent-cyan: #12B5CB;
+    --accent-lavender: #C58AF9;
+    --neutral-med: #AAAAAA;
+    --neutral-light: #CCCCCC;
+    --neutral-light-stroke: #B0B5B9;
+
+    --tooltip-bg: #1B1C1D;
+    --tooltip-text: #FFFFFF;
+    --tooltip-sub: #C4C7C5;
+    --link-color: #1A73E8;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg-surface: #141414;
+      --bg-subtle: #1D1F21;
+      --bg-badge: rgba(217, 48, 37, 0.18);
+      --text-primary: #FFFFFF;
+      --text-secondary: #A2A9B0;
+      --border-line: #4A5050;
+      --divider-line: #2D3133;
+      --grid-line: #25282A;
+      --bar-track: #1F2224;
+
+      --accent-red: #F28B82;
+      --accent-red-bar: #D93025;
+      --accent-red-soft: rgba(217, 48, 37, 0.22);
+      --accent-blue: #1A73E8;
+      --accent-cyan: #12B5CB;
+      --accent-lavender: #C58AF9;
+      --neutral-med: #8E959C;
+      --neutral-light: #6E747A;
+      --neutral-light-stroke: #8E959C;
+
+      --tooltip-bg: #282B2E;
+      --tooltip-text: #FFFFFF;
+      --tooltip-sub: #A2A9B0;
+      --link-color: #8AB4F8;
+    }
+  }
+
+  html[data-theme="dark"] {
+    --bg-surface: #141414;
+    --bg-subtle: #1D1F21;
+    --bg-badge: rgba(217, 48, 37, 0.18);
+    --text-primary: #FFFFFF;
+    --text-secondary: #A2A9B0;
+    --border-line: #4A5050;
+    --divider-line: #2D3133;
+    --grid-line: #25282A;
+    --bar-track: #1F2224;
+
+    --accent-red: #F28B82;
+    --accent-red-bar: #D93025;
+    --accent-red-soft: rgba(217, 48, 37, 0.22);
+    --accent-blue: #1A73E8;
+    --accent-cyan: #12B5CB;
+    --accent-lavender: #C58AF9;
+    --neutral-med: #8E959C;
+    --neutral-light: #6E747A;
+    --neutral-light-stroke: #8E959C;
+
+    --tooltip-bg: #282B2E;
+    --tooltip-text: #FFFFFF;
+    --tooltip-sub: #A2A9B0;
+    --link-color: #8AB4F8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    padding: 16px 14px 18px;
+  }
+
+  .card-container {
+    max-width: 772px;
+    margin: 0 auto;
+    background: var(--bg-surface);
+  }
+
+  /* Title */
+  .viz-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--text-primary);
+    margin-bottom: 16px;
+    letter-spacing: -0.015em;
+  }
+
+  /* Panels */
+  .panel {
+    padding: 16px 0;
+    border-top: 1px solid var(--divider-line);
+  }
+
+  .panel:first-of-type {
+    padding-top: 12px;
+  }
+
+  .panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+  }
+
+  .panel-title-group {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .panel-tag {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-secondary);
+    padding: 2px 6px;
+    border: 1px solid var(--border-line);
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+  }
+
+  .kpi-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--accent-red);
+    background: var(--bg-badge);
+    border: 1px solid rgba(217, 48, 37, 0.3);
+    border-radius: 4px;
+    padding: 3px 8px;
+    cursor: default;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kpi-badge strong {
+    font-weight: 700;
+  }
+
+  /* Shared Bar Chart Layout */
+  .chart-wrap {
+    width: 100%;
+  }
+
+  .chart-row {
+    display: grid;
+    grid-template-columns: 185px 1fr;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 9px;
+    cursor: default;
+    border-radius: 4px;
+    padding: 2px 0;
+  }
+
+  .chart-row:hover {
+    background: var(--bg-subtle);
+  }
+
+  .chart-row.panel-a-row {
+    grid-template-columns: 82px 1fr;
+  }
+
+  .chart-row.panel-c-row {
+    grid-template-columns: 175px 1fr;
+  }
+
+  .row-label {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-primary);
+    text-align: right;
+    line-height: 1.25;
+  }
+
+  .row-label.highlight-blue {
+    font-weight: 700;
+    color: var(--accent-blue);
+  }
+
+  .row-label.highlight-red {
+    font-weight: 600;
+    color: var(--accent-red);
+  }
+
+  .row-sub {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 400;
+    color: var(--text-secondary);
+  }
+
+  /* Track + Gridlines */
+  .track-outer {
+    position: relative;
+    height: 24px;
+    display: flex;
+    align-items: center;
+  }
+
+  .track-area {
+    position: relative;
+    height: 100%;
+    flex: 1;
+  }
+
+  /* Inner scale zone leaves guaranteed room on right for inline labels */
+  .scale-zone {
+    position: relative;
+    width: 76%;
+    height: 100%;
+  }
+
+  .scale-zone.panel-c-zone {
+    width: 82%;
+  }
+
+  .grid-tick-line {
+    position: absolute;
+    top: -5px;
+    bottom: -5px;
+    width: 1px;
+    background: var(--grid-line);
+    pointer-events: none;
+  }
+
+  .grid-tick-line.zero {
+    background: var(--border-line);
+  }
+
+  .bar-fill {
+    position: absolute;
+    left: 0;
+    top: 3px;
+    height: 18px;
+    border-radius: 0 2px 2px 0;
+  }
+
+  .bar-fill.red {
+    background: #D93025;
+  }
+
+  .bar-fill.med-gray {
+    background: var(--neutral-med);
+  }
+
+  .bar-fill.light-gray {
+    background: var(--neutral-light);
+    border: 1px solid var(--neutral-light-stroke);
+    border-left: none;
+  }
+
+  .bar-fill.blue {
+    background: var(--accent-blue);
+  }
+
+  .bar-fill.cyan {
+    background: var(--accent-cyan);
+  }
+
+  .bar-fill.lavender {
+    background: var(--accent-lavender);
+  }
+
+  /* Range Whisker for Panel A */
+  .range-whisker {
+    position: absolute;
+    top: 11px;
+    height: 2px;
+    background: var(--text-primary);
+    pointer-events: none;
+  }
+
+  .range-cap {
+    position: absolute;
+    top: 7px;
+    width: 1.5px;
+    height: 10px;
+    background: var(--text-primary);
+    pointer-events: none;
+  }
+
+  /* Value Label positioned directly at bar/whisker tip */
+  .bar-value {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    padding-left: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bar-value .muted {
+    font-weight: 400;
+    color: var(--text-secondary);
+    font-size: 11.5px;
+  }
+
+  .bar-value .mult-badge {
+    font-weight: 700;
+    margin-left: 4px;
+  }
+
+  .bar-value .mult-badge.blue {
+    color: var(--accent-blue);
+  }
+
+  .bar-value .mult-badge.red {
+    color: var(--accent-red);
+  }
+
+  /* X-Axis Row */
+  .axis-row {
+    display: grid;
+    grid-template-columns: 185px 1fr;
+    gap: 12px;
+    margin-top: 2px;
+  }
+
+  .axis-row.panel-a-axis {
+    grid-template-columns: 82px 1fr;
+  }
+
+  .axis-row.panel-c-axis {
+    grid-template-columns: 175px 1fr;
+  }
+
+  .axis-track {
+    position: relative;
+    height: 22px;
+  }
+
+  .axis-scale-zone {
+    position: relative;
+    width: 76%;
+    height: 100%;
+    border-top: 1px solid var(--border-line);
+  }
+
+  .axis-scale-zone.panel-c-zone {
+    width: 82%;
+  }
+
+  .axis-tick {
+    position: absolute;
+    top: 4px;
+    transform: translateX(-50%);
+    font-size: 10.5px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .axis-tick.left-align {
+    transform: translateX(0);
+  }
+
+  /* Legend Strip for Panel B */
+  .legend-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    margin-bottom: 10px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  /* Panel C: KPI Strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .kpi-card {
+    background: var(--bg-subtle);
+    border: 1px solid var(--divider-line);
+    border-radius: 6px;
+    padding: 10px 11px;
+    cursor: default;
+  }
+
+  .kpi-card.critical {
+    border-left: 3px solid #D93025;
+  }
+
+  .kpi-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 4px;
+    line-height: 1.25;
+  }
+
+  .kpi-val {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+
+  .kpi-card.critical .kpi-val {
+    color: var(--accent-red);
+  }
+
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 3px;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Panel C: Constraint Gap Subheader & Drop Annotation */
+  .sub-section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+
+  .drop-span {
+    position: absolute;
+    top: 3px;
+    height: 18px;
+    background: var(--accent-red-soft);
+    border-top: 1px dashed #D93025;
+    border-bottom: 1px dashed #D93025;
+    border-right: 1.5px dashed #D93025;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  .drop-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent-red);
+    background: var(--bg-surface);
+    padding: 0 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ref-drop-line {
+    position: absolute;
+    top: -12px;
+    height: 15px;
+    width: 0;
+    border-right: 1.5px dashed #D93025;
+    pointer-events: none;
+  }
+
+  /* Caption & Sources */
+  .viz-footer {
+    border-top: 1px solid var(--divider-line);
+    padding-top: 12px;
+    margin-top: 4px;
+  }
+
+  .viz-caption {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    margin-bottom: 8px;
+  }
+
+  .viz-caption b,
+  .viz-caption strong {
+    color: var(--text-primary);
+    font-weight: 600;
+  }
+
+  .viz-sources {
+    font-size: 11.5px;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+
+  .viz-sources a {
+    color: var(--link-color);
+    text-decoration: none;
+  }
+
+  .viz-sources a:hover {
+    text-decoration: underline;
+  }
+
+  /* Floating Tooltip */
+  .tooltip {
+    position: fixed;
+    z-index: 9999;
+    pointer-events: none;
+    background: var(--tooltip-bg);
+    color: var(--tooltip-text);
+    padding: 8px 11px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    line-height: 1.4;
+    max-width: 270px;
+    display: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .tooltip-title {
+    font-weight: 700;
+    margin-bottom: 3px;
+    font-size: 12px;
+  }
+
+  .tooltip-body {
+    color: var(--tooltip-sub);
+  }
+
+  .tooltip-body strong {
+    color: var(--tooltip-text);
+  }
+
+  /* Responsive Mobile Adjustments */
+  @media (max-width: 620px) {
+    body {
+      padding: 12px 10px 14px;
+    }
+
+    .viz-title {
+      font-size: 16px;
+    }
+
+    .kpi-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .chart-row,
+    .chart-row.panel-a-row,
+    .chart-row.panel-c-row {
+      grid-template-columns: 1fr;
+      gap: 3px;
+      margin-bottom: 12px;
+    }
+
+    .row-label {
+      text-align: left;
+      font-size: 12px;
+    }
+
+    .axis-row,
+    .axis-row.panel-a-axis,
+    .axis-row.panel-c-axis {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+
+    .axis-spacer {
+      display: none;
+    }
+
+    .scale-zone,
+    .axis-scale-zone {
+      width: 68%;
+    }
+
+    .scale-zone.panel-c-zone,
+    .axis-scale-zone.panel-c-zone {
+      width: 78%;
+    }
+
+    .bar-value {
+      font-size: 11px;
+      padding-left: 6px;
+    }
+
+    .drop-label {
+      font-size: 10px;
+    }
+  }
+</style>
+</head>
+<body style="overflow: hidden;">
+
+<div class="card-container">
+  <h1 class="viz-title">Three Interlocking Digital Fractures Undermine Perimeter, Cryptographic, and Cyber-Agentic Defense Entering 2027</h1>
+
+  <!-- PANEL A -->
+  <section class="panel" aria-label="Panel A: Mobile IP Geolocation Failure">
+    <div class="panel-header">
+      <div class="panel-title-group">
+        <span class="panel-tag">Panel A</span>
+        <h2 class="panel-title">Mobile IP Geolocation Failure (&gt;100 km Error, %)</h2>
+      </div>
+      <div class="kpi-badge" data-tip-title="Global BGP ASPA Coverage: 4.6%" data-tip-body="Only &lt;strong&gt;4,135 of 89,880 routed ASNs&lt;/strong&gt; have BGP ASPA path-authentication coverage. While RPKI covers ~71% of IPv4 prefix-origin pairs, it authenticates origin only—not the full routing path.">
+        <span>Global BGP ASPA Coverage:</span>
+        <strong>4.6%</strong>
+        <span>(4,135 / 89,880 ASNs)</span>
+      </div>
+    </div>
+
+    <div class="chart-wrap" id="panel-a-chart">
+        <div class="chart-row panel-a-row" data-tip-title="Africa — Mobile IP Geolocation Failure" data-tip-body="&lt;strong&gt;66–72%&lt;/strong&gt; of mobile IP addresses misplaced by &gt;100 km (midpoint 69.0%). Across the 2026 175-country audit, median mobile error reached &lt;strong&gt;179–207 km&lt;/strong&gt; vs. 3–16 km on fixed networks.">
+          <div class="row-label highlight-red">Africa</div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone">
+                <div class="grid-tick-line zero" style="left:0%;"></div><div class="grid-tick-line " style="left:25%;"></div><div class="grid-tick-line " style="left:50%;"></div><div class="grid-tick-line " style="left:75%;"></div><div class="grid-tick-line " style="left:100%;"></div>
+                <div class="bar-fill red" style="width:86.25%;"></div>
+                <div class="range-whisker" style="left:82.50%; width:7.50%;"></div>
+                <div class="range-cap" style="left:82.50%;"></div>
+                <div class="range-cap" style="left:90.00%;"></div>
+                <div class="bar-value" style="left:90.00%;">
+                  69.0% <span class="muted">(66–72%)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+        <div class="chart-row panel-a-row" data-tip-title="Asia — Mobile IP Geolocation Failure" data-tip-body="&lt;strong&gt;53–61%&lt;/strong&gt; of mobile IP addresses misplaced by &gt;100 km (midpoint 57.0%). Median global mobile geolocation error is &lt;strong&gt;179–207 km&lt;/strong&gt;, undermining perimeter IP geofencing across the Global South.">
+          <div class="row-label highlight-red">Asia</div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone">
+                <div class="grid-tick-line zero" style="left:0%;"></div><div class="grid-tick-line " style="left:25%;"></div><div class="grid-tick-line " style="left:50%;"></div><div class="grid-tick-line " style="left:75%;"></div><div class="grid-tick-line " style="left:100%;"></div>
+                <div class="bar-fill red" style="width:71.25%;"></div>
+                <div class="range-whisker" style="left:66.25%; width:10.00%;"></div>
+                <div class="range-cap" style="left:66.25%;"></div>
+                <div class="range-cap" style="left:76.25%;"></div>
+                <div class="bar-value" style="left:76.25%;">
+                  57.0% <span class="muted">(53–61%)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+        <div class="chart-row panel-a-row" data-tip-title="Europe — Mobile IP Geolocation Failure" data-tip-body="&lt;strong&gt;9–20%&lt;/strong&gt; of mobile IP addresses misplaced by &gt;100 km (midpoint 14.5%). Substantially lower than Asia and Africa, though still vulnerable to CGNAT, proxy rotation, and cloud ephemerality.">
+          <div class="row-label ">Europe</div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone">
+                <div class="grid-tick-line zero" style="left:0%;"></div><div class="grid-tick-line " style="left:25%;"></div><div class="grid-tick-line " style="left:50%;"></div><div class="grid-tick-line " style="left:75%;"></div><div class="grid-tick-line " style="left:100%;"></div>
+                <div class="bar-fill med-gray" style="width:18.13%;"></div>
+                <div class="range-whisker" style="left:11.25%; width:13.75%;"></div>
+                <div class="range-cap" style="left:11.25%;"></div>
+                <div class="range-cap" style="left:25.00%;"></div>
+                <div class="bar-value" style="left:25.00%;">
+                  14.5% <span class="muted">(9–20%)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+      <div class="axis-row panel-a-axis">
+        <div class="axis-spacer"></div>
+        <div class="axis-track">
+          <div class="axis-scale-zone"><span class="axis-tick left-align" style="left:0%;">0%</span><span class="axis-tick " style="left:25%;">20%</span><span class="axis-tick " style="left:50%;">40%</span><span class="axis-tick " style="left:75%;">60%</span><span class="axis-tick " style="left:100%;">80%</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PANEL B -->
+  <section class="panel" aria-label="Panel B: Post-Quantum Digital Signature Size Explosion">
+    <div class="panel-header">
+      <div class="panel-title-group">
+        <span class="panel-tag">Panel B</span>
+        <h2 class="panel-title">Post-Quantum Digital Signature Size Explosion vs. ECDSA P-256 (Bytes, Log Scale)</h2>
+      </div>
+    </div>
+
+    <div class="legend-strip">
+      <span class="legend-item"><span class="legend-swatch" style="background: var(--neutral-light); border: 1px solid var(--neutral-light-stroke);"></span>Classical Baseline</span>
+      <span class="legend-item"><span class="legend-swatch" style="background: var(--accent-cyan);"></span>NIST FIPS 204 (ML-DSA)</span>
+      <span class="legend-item"><span class="legend-swatch" style="background: var(--accent-blue);"></span>CNSA 2.0 Defense Mandate</span>
+      <span class="legend-item"><span class="legend-swatch" style="background: var(--accent-lavender);"></span>NIST FIPS 205 Hash Backup (SLH-DSA)</span>
+    </div>
+
+    <div class="chart-wrap" id="panel-b-chart">
+        <div class="chart-row" data-tip-title="ECDSA P-256 (Classical)" data-tip-body="Signature size: &lt;strong&gt;64 bytes&lt;/strong&gt; (1.0x baseline). Compact for constrained tactical links, but vulnerable to quantum cryptanalysis and harvest-now-decrypt-later extraction.">
+          <div class="row-label ">
+            ECDSA P-256
+            <span class="row-sub">Classical Baseline</span>
+          </div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone">
+                <div class="grid-tick-line zero" style="left:0%;"></div><div class="grid-tick-line " style="left:25%;"></div><div class="grid-tick-line " style="left:50%;"></div><div class="grid-tick-line " style="left:75%;"></div><div class="grid-tick-line " style="left:100%;"></div>
+                <div class="bar-fill light-gray" style="width:20.15%;"></div>
+                <div class="bar-value" style="left:20.15%;">
+                  64 B
+                  <span class="mult-badge ">(1.0x)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+        <div class="chart-row" data-tip-title="ML-DSA-44 (NIST FIPS 204)" data-tip-body="Signature size: &lt;strong&gt;2,420 bytes&lt;/strong&gt; (&lt;strong&gt;37.8x&lt;/strong&gt; ECDSA P-256). Entry-level lattice-based PQC signature; increases packet fragmentation on narrowband tactical links.">
+          <div class="row-label ">
+            ML-DSA-44
+            <span class="row-sub">FIPS 204</span>
+          </div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone">
+                <div class="grid-tick-line zero" style="left:0%;"></div><div class="grid-tick-line " style="left:25%;"></div><div class="grid-tick-line " style="left:50%;"></div><div class="grid-tick-line " style="left:75%;"></div><div class="grid-tick-line " style="left:100%;"></div>
+                <div class="bar-fill cyan" style="width:59.60%;"></div>
+                <div class="bar-value" style="left:59.60%;">
+                  2,420 B
+                  <span class="mult-badge ">(37.8x)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+        <div class="chart-row" data-tip-title="ML-DSA-65 (Enterprise Baseline, FIPS 204)" data-tip-body="Signature size: &lt;strong&gt;3,309 bytes&lt;/strong&gt; (&lt;strong&gt;51.7x&lt;/strong&gt; ECDSA P-256). Standard enterprise lattice-based post-quantum signature overhead.">
+          <div class="row-label ">
+            ML-DSA-65
+            <span class="row-sub">Enterprise Baseline</span>
+          </div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone">
+                <div class="grid-tick-line zero" style="left:0%;"></div><div class="grid-tick-line " style="left:25%;"></div><div class="grid-tick-line " style="left:50%;"></div><div class="grid-tick-line " style="left:75%;"></div><div class="grid-tick-line " style="left:100%;"></div>
+                <div class="bar-fill cyan" style="width:62.99%;"></div>
+                <div class="bar-value" style="left:62.99%;">
+                  3,309 B
+                  <span class="mult-badge ">(51.7x)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+        <div class="chart-row" data-tip-title="ML-DSA-87 (CNSA 2.0 Defense Mandate)" data-tip-body="Signature size: &lt;strong&gt;4,627 bytes&lt;/strong&gt; (&lt;strong&gt;72.3x&lt;/strong&gt; ECDSA P-256). Required defense-grade parameter set under CNSA 2.0, imposing severe bandwidth and handshake overhead on tactical links.">
+          <div class="row-label highlight-blue">
+            ML-DSA-87
+            <span class="row-sub">CNSA 2.0 Defense</span>
+          </div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone">
+                <div class="grid-tick-line zero" style="left:0%;"></div><div class="grid-tick-line " style="left:25%;"></div><div class="grid-tick-line " style="left:50%;"></div><div class="grid-tick-line " style="left:75%;"></div><div class="grid-tick-line " style="left:100%;"></div>
+                <div class="bar-fill blue" style="width:66.63%;"></div>
+                <div class="bar-value" style="left:66.63%;">
+                  4,627 B
+                  <span class="mult-badge blue">(72.3x)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+        <div class="chart-row" data-tip-title="SLH-DSA Minimum (NIST FIPS 205)" data-tip-body="Signature size: &lt;strong&gt;7,856 bytes&lt;/strong&gt; (&lt;strong&gt;122.8x&lt;/strong&gt; ECDSA P-256). Stateless hash-based backup algorithm providing cryptographic diversity if lattice assumptions weaken.">
+          <div class="row-label ">
+            SLH-DSA Min
+            <span class="row-sub">FIPS 205 Hash</span>
+          </div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone">
+                <div class="grid-tick-line zero" style="left:0%;"></div><div class="grid-tick-line " style="left:25%;"></div><div class="grid-tick-line " style="left:50%;"></div><div class="grid-tick-line " style="left:75%;"></div><div class="grid-tick-line " style="left:100%;"></div>
+                <div class="bar-fill lavender" style="width:72.38%;"></div>
+                <div class="bar-value" style="left:72.38%;">
+                  7,856 B
+                  <span class="mult-badge ">(122.8x)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+        <div class="chart-row" data-tip-title="SLH-DSA Maximum (NIST FIPS 205)" data-tip-body="Signature size: &lt;strong&gt;49,856 bytes&lt;/strong&gt; (&lt;strong&gt;779.0x&lt;/strong&gt; ECDSA P-256). Upper-bound stateless hash-based signature size; extreme overhead for latency- and bandwidth-constrained tactical networks.">
+          <div class="row-label ">
+            SLH-DSA Max
+            <span class="row-sub">FIPS 205 Hash</span>
+          </div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone">
+                <div class="grid-tick-line zero" style="left:0%;"></div><div class="grid-tick-line " style="left:25%;"></div><div class="grid-tick-line " style="left:50%;"></div><div class="grid-tick-line " style="left:75%;"></div><div class="grid-tick-line " style="left:100%;"></div>
+                <div class="bar-fill lavender" style="width:92.44%;"></div>
+                <div class="bar-value" style="left:92.44%;">
+                  49,856 B
+                  <span class="mult-badge ">(779.0x)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+      <div class="axis-row">
+        <div class="axis-spacer"></div>
+        <div class="axis-track">
+          <div class="axis-scale-zone"><span class="axis-tick left-align" style="left:0%;">10 B</span><span class="axis-tick " style="left:25%;">100 B</span><span class="axis-tick " style="left:50%;">1 KB</span><span class="axis-tick " style="left:75%;">10 KB</span><span class="axis-tick " style="left:100%;">100 KB</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PANEL C -->
+  <section class="panel" aria-label="Panel C: Agentic Cyber Economics and Defensive Constraint Gap">
+    <div class="panel-header">
+      <div class="panel-title-group">
+        <span class="panel-tag">Panel C</span>
+        <h2 class="panel-title">Agentic Cyber Economics &amp; The Defensive Constraint Gap</h2>
+      </div>
+    </div>
+
+    <div class="kpi-grid" id="panel-c-kpis">
+      <div class="kpi-card " data-tip-title="2027 Worldwide Agentic AI Spend" data-tip-body="Gartner Q3 2026 projects &lt;strong&gt;$382.7B&lt;/strong&gt; in agentic AI software spend (99.5% embedded in enterprise suites)—&lt;strong&gt;1.39x&lt;/strong&gt; total worldwide InfoSec spend (&lt;strong&gt;$276.1B&lt;/strong&gt;).">
+        <div class="kpi-label">2027 Agentic AI Spend</div>
+        <div class="kpi-val">$382.7B</div>
+        <div class="kpi-sub">1.39x total InfoSec</div>
+      </div>
+    
+      <div class="kpi-card critical" data-tip-title="Dedicated AI Security Budget" data-tip-body="Just &lt;strong&gt;$4.8B&lt;/strong&gt; is allocated specifically to securing AI in 2027, representing only &lt;strong&gt;1.74%&lt;/strong&gt; of the &lt;strong&gt;$276.1B&lt;/strong&gt; total global InfoSec market (Gartner Q3 2026).">
+        <div class="kpi-label">2027 Dedicated AI Security</div>
+        <div class="kpi-val">$4.8B</div>
+        <div class="kpi-sub">1.74% of InfoSec</div>
+      </div>
+    
+      <div class="kpi-card critical" data-tip-title="Asymmetric Spending Ratio" data-tip-body="Organizations spend &lt;strong&gt;$1 on dedicated AI security for every $79.73&lt;/strong&gt; deployed on agentic AI software ($4.8B vs. $382.7B).">
+        <div class="kpi-label">Defense-to-Deploy Ratio</div>
+        <div class="kpi-val">$1 : $79.73</div>
+        <div class="kpi-sub">AI security vs. deploy</div>
+      </div>
+    
+      <div class="kpi-card critical" data-tip-title="Dec 2026 Autonomous Offensive Attack" data-tip-body="Microsoft-exposed campaign made &lt;strong&gt;&gt;17,000 model calls&lt;/strong&gt; (~1.6B tokens) over 5 days for &lt;strong&gt;$30&lt;/strong&gt; ($0.00176/call) and exfiltrated &lt;strong&gt;19.25M records in 9 minutes&lt;/strong&gt; (&lt;strong&gt;2.14M records/min&lt;/strong&gt;).">
+        <div class="kpi-label">Dec 2026 AOF Attack Cost</div>
+        <div class="kpi-val">$30</div>
+        <div class="kpi-sub">17k calls / 19.25M recs</div>
+      </div>
+    </div>
+
+    <div class="sub-section-title">Defensive Agent Vulnerability Patching Success Rate (%)</div>
+    <div class="chart-wrap" id="panel-c-chart">
+        <div class="chart-row panel-c-row" data-tip-title="Unconstrained Benchmark: 54.3%" data-tip-body="Defensive agents successfully patch vulnerabilities &lt;strong&gt;54.3%&lt;/strong&gt; of the time in unconstrained benchmark environments without live-service uptime restrictions.">
+          <div class="row-label ">Unconstrained Benchmark</div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone panel-c-zone">
+                <div class="grid-tick-line zero" style="left:0%;"></div><div class="grid-tick-line " style="left:14.285714285714285%;"></div><div class="grid-tick-line " style="left:28.57142857142857%;"></div><div class="grid-tick-line " style="left:42.857142857142854%;"></div><div class="grid-tick-line " style="left:57.14285714285714%;"></div><div class="grid-tick-line " style="left:71.42857142857143%;"></div><div class="grid-tick-line " style="left:85.71428571428571%;"></div><div class="grid-tick-line " style="left:100%;"></div>
+                <div class="bar-fill med-gray" style="width:77.57%;"></div>
+                
+                <div class="bar-value" style="left:77.57%;">
+                  <span class="" style="margin-left:0;">54.3%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+        <div class="chart-row panel-c-row" data-tip-title="Live-Service Constrained: 15.2%" data-tip-body="When constrained to preserve live service uptime while stopping intrusions, patching success collapses to &lt;strong&gt;15.2%&lt;/strong&gt;—a &lt;strong&gt;39.1 percentage point drop&lt;/strong&gt; (retaining only 28.0% of unconstrained performance).">
+          <div class="row-label highlight-red">Live-Service Constrained</div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone panel-c-zone">
+                <div class="grid-tick-line zero" style="left:0%;"></div><div class="grid-tick-line " style="left:14.285714285714285%;"></div><div class="grid-tick-line " style="left:28.57142857142857%;"></div><div class="grid-tick-line " style="left:42.857142857142854%;"></div><div class="grid-tick-line " style="left:57.14285714285714%;"></div><div class="grid-tick-line " style="left:71.42857142857143%;"></div><div class="grid-tick-line " style="left:85.71428571428571%;"></div><div class="grid-tick-line " style="left:100%;"></div>
+                <div class="bar-fill red" style="width:21.71%;"></div>
+                
+          <div class="ref-drop-line" style="left:77.57%;"></div>
+          <div class="drop-span" style="left:21.71%; width:55.86%;">
+            <span class="drop-label">−39.1 pp drop</span>
+          </div>
+        
+                <div class="bar-value" style="left:77.57%;">
+                  <span class="mult-badge red" style="margin-left:0;">15.2%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      
+      <div class="axis-row panel-c-axis">
+        <div class="axis-spacer"></div>
+        <div class="axis-track">
+          <div class="axis-scale-zone panel-c-zone"><span class="axis-tick left-align" style="left:0%;">0%</span><span class="axis-tick " style="left:14.285714285714285%;">10%</span><span class="axis-tick " style="left:28.57142857142857%;">20%</span><span class="axis-tick " style="left:42.857142857142854%;">30%</span><span class="axis-tick " style="left:57.14285714285714%;">40%</span><span class="axis-tick " style="left:71.42857142857143%;">50%</span><span class="axis-tick " style="left:85.71428571428571%;">60%</span><span class="axis-tick " style="left:100%;">70%</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER: CAPTION & SOURCES -->
+  <footer class="viz-footer">
+    <p class="viz-caption">
+      Empirical 2026 measurements expose simultaneous breaks across network identity, cryptography, and autonomous cyber defense. <b>53%–72%</b> of Asian and African mobile IP addresses err by over 100 km (while BGP ASPA protects just <b>4.6%</b> of routed ASNs); CNSA 2.0's <b>ML-DSA-87</b> expands signatures <b>72.3x</b> over ECDSA P-256; and organizations allocate just <b>$1 in AI security per $79.73</b> of agentic AI deployment even as defensive agents lose <b>39.1 percentage points</b> in patching success when constrained to preserve live service uptime.
+    </p>
+    <p class="viz-sources">
+      Data sources:
+      <a href="https://coderlegion.com/40629/after-the-ip-address-digital-sovereignty-must-recover-space-and-time" target="_blank" rel="noopener noreferrer">CoderLegion (Post-IP Audit &amp; Gartner Q3 2026 Analysis)</a>;
+      <a href="https://mashdigi.com/intl/en/microsoft-ai-agent-cyber-attack-analysis/" target="_blank" rel="noopener noreferrer">MashDigi (Microsoft AI Agent Cyberattack Analysis)</a>;
+      NIST FIPS 204/205 &amp; NSA CNSA 2.0 specifications.
+    </p>
+  </footer>
+</div>
+
+<div class="tooltip" id="tooltip" role="tooltip">
+  <div class="tooltip-title" id="tooltip-title"></div>
+  <div class="tooltip-body" id="tooltip-body"></div>
+</div>
+
+<script>
+(function() {
+  // 1. Theme Sync Listener
+  window.addEventListener("message", function(event) {
+    if (event.data && (event.data.theme === "light" || event.data.theme === "dark")) {
+      document.documentElement.setAttribute("data-theme", event.data.theme);
+    }
+  });
+
+  // 2. Grounded Datasets
+  const ipFailure = [
+    {
+      region: "Africa",
+      pct: 69.0,
+      min: 66,
+      max: 72,
+      range: "66–72%",
+      colorClass: "red",
+      labelClass: "highlight-red",
+      tipTitle: "Africa — Mobile IP Geolocation Failure",
+      tipBody: "<strong>66–72%</strong> of mobile IP addresses misplaced by &gt;100 km (midpoint 69.0%). Across the 2026 175-country audit, median mobile error reached <strong>179–207 km</strong> vs. 3–16 km on fixed networks."
+    },
+    {
+      region: "Asia",
+      pct: 57.0,
+      min: 53,
+      max: 61,
+      range: "53–61%",
+      colorClass: "red",
+      labelClass: "highlight-red",
+      tipTitle: "Asia — Mobile IP Geolocation Failure",
+      tipBody: "<strong>53–61%</strong> of mobile IP addresses misplaced by &gt;100 km (midpoint 57.0%). Median global mobile geolocation error is <strong>179–207 km</strong>, undermining perimeter IP geofencing across the Global South."
+    },
+    {
+      region: "Europe",
+      pct: 14.5,
+      min: 9,
+      max: 20,
+      range: "9–20%",
+      colorClass: "med-gray",
+      labelClass: "",
+      tipTitle: "Europe — Mobile IP Geolocation Failure",
+      tipBody: "<strong>9–20%</strong> of mobile IP addresses misplaced by &gt;100 km (midpoint 14.5%). Substantially lower than Asia and Africa, though still vulnerable to CGNAT, proxy rotation, and cloud ephemerality."
+    }
+  ];
+
+  const pqcSig = [
+    {
+      alg: "ECDSA P-256",
+      sub: "Classical Baseline",
+      bytes: 64,
+      mult: "1.0x",
+      colorClass: "light-gray",
+      labelClass: "",
+      multClass: "",
+      tipTitle: "ECDSA P-256 (Classical)",
+      tipBody: "Signature size: <strong>64 bytes</strong> (1.0x baseline). Compact for constrained tactical links, but vulnerable to quantum cryptanalysis and harvest-now-decrypt-later extraction."
+    },
+    {
+      alg: "ML-DSA-44",
+      sub: "FIPS 204",
+      bytes: 2420,
+      mult: "37.8x",
+      colorClass: "cyan",
+      labelClass: "",
+      multClass: "",
+      tipTitle: "ML-DSA-44 (NIST FIPS 204)",
+      tipBody: "Signature size: <strong>2,420 bytes</strong> (<strong>37.8x</strong> ECDSA P-256). Entry-level lattice-based PQC signature; increases packet fragmentation on narrowband tactical links."
+    },
+    {
+      alg: "ML-DSA-65",
+      sub: "Enterprise Baseline",
+      bytes: 3309,
+      mult: "51.7x",
+      colorClass: "cyan",
+      labelClass: "",
+      multClass: "",
+      tipTitle: "ML-DSA-65 (Enterprise Baseline, FIPS 204)",
+      tipBody: "Signature size: <strong>3,309 bytes</strong> (<strong>51.7x</strong> ECDSA P-256). Standard enterprise lattice-based post-quantum signature overhead."
+    },
+    {
+      alg: "ML-DSA-87",
+      sub: "CNSA 2.0 Defense",
+      bytes: 4627,
+      mult: "72.3x",
+      colorClass: "blue",
+      labelClass: "highlight-blue",
+      multClass: "blue",
+      tipTitle: "ML-DSA-87 (CNSA 2.0 Defense Mandate)",
+      tipBody: "Signature size: <strong>4,627 bytes</strong> (<strong>72.3x</strong> ECDSA P-256). Required defense-grade parameter set under CNSA 2.0, imposing severe bandwidth and handshake overhead on tactical links."
+    },
+    {
+      alg: "SLH-DSA Min",
+      sub: "FIPS 205 Hash",
+      bytes: 7856,
+      mult: "122.8x",
+      colorClass: "lavender",
+      labelClass: "",
+      multClass: "",
+      tipTitle: "SLH-DSA Minimum (NIST FIPS 205)",
+      tipBody: "Signature size: <strong>7,856 bytes</strong> (<strong>122.8x</strong> ECDSA P-256). Stateless hash-based backup algorithm providing cryptographic diversity if lattice assumptions weaken."
+    },
+    {
+      alg: "SLH-DSA Max",
+      sub: "FIPS 205 Hash",
+      bytes: 49856,
+      mult: "779.0x",
+      colorClass: "lavender",
+      labelClass: "",
+      multClass: "",
+      tipTitle: "SLH-DSA Maximum (NIST FIPS 205)",
+      tipBody: "Signature size: <strong>49,856 bytes</strong> (<strong>779.0x</strong> ECDSA P-256). Upper-bound stateless hash-based signature size; extreme overhead for latency- and bandwidth-constrained tactical networks."
+    }
+  ];
+
+  const agenticKpis = [
+    {
+      label: "2027 Agentic AI Spend",
+      val: "$382.7B",
+      sub: "1.39x total InfoSec",
+      critical: false,
+      tipTitle: "2027 Worldwide Agentic AI Spend",
+      tipBody: "Gartner Q3 2026 projects <strong>$382.7B</strong> in agentic AI software spend (99.5% embedded in enterprise suites)—<strong>1.39x</strong> total worldwide InfoSec spend (<strong>$276.1B</strong>)."
+    },
+    {
+      label: "2027 Dedicated AI Security",
+      val: "$4.8B",
+      sub: "1.74% of InfoSec",
+      critical: true,
+      tipTitle: "Dedicated AI Security Budget",
+      tipBody: "Just <strong>$4.8B</strong> is allocated specifically to securing AI in 2027, representing only <strong>1.74%</strong> of the <strong>$276.1B</strong> total global InfoSec market (Gartner Q3 2026)."
+    },
+    {
+      label: "Defense-to-Deploy Ratio",
+      val: "$1 : $79.73",
+      sub: "AI security vs. deploy",
+      critical: true,
+      tipTitle: "Asymmetric Spending Ratio",
+      tipBody: "Organizations spend <strong>$1 on dedicated AI security for every $79.73</strong> deployed on agentic AI software ($4.8B vs. $382.7B)."
+    },
+    {
+      label: "Dec 2026 AOF Attack Cost",
+      val: "$30",
+      sub: "17k calls / 19.25M recs",
+      critical: true,
+      tipTitle: "Dec 2026 Autonomous Offensive Attack",
+      tipBody: "Microsoft-exposed campaign made <strong>&gt;17,000 model calls</strong> (~1.6B tokens) over 5 days for <strong>$30</strong> ($0.00176/call) and exfiltrated <strong>19.25M records in 9 minutes</strong> (<strong>2.14M records/min</strong>)."
+    }
+  ];
+
+  const patchRates = [
+    {
+      mode: "Unconstrained Benchmark",
+      pct: 54.3,
+      colorClass: "med-gray",
+      labelClass: "",
+      tipTitle: "Unconstrained Benchmark: 54.3%",
+      tipBody: "Defensive agents successfully patch vulnerabilities <strong>54.3%</strong> of the time in unconstrained benchmark environments without live-service uptime restrictions."
+    },
+    {
+      mode: "Live-Service Constrained",
+      pct: 15.2,
+      colorClass: "red",
+      labelClass: "highlight-red",
+      tipTitle: "Live-Service Constrained: 15.2%",
+      tipBody: "When constrained to preserve live service uptime while stopping intrusions, patching success collapses to <strong>15.2%</strong>—a <strong>39.1 percentage point drop</strong> (retaining only 28.0% of unconstrained performance)."
+    }
+  ];
+
+  // 3. Render Panel A (0% to 80% linear scale)
+  function renderPanelA() {
+    const container = document.getElementById("panel-a-chart");
+    const maxVal = 80;
+    const ticks = [0, 20, 40, 60, 80];
+
+    let html = "";
+    ipFailure.forEach((d) => {
+      const barPct = (d.pct / maxVal) * 100;
+      const minPct = (d.min / maxVal) * 100;
+      const maxPct = (d.max / maxVal) * 100;
+      const labelLeftPct = maxPct;
+
+      const gridHtml = ticks.map(t => {
+        const pos = (t / maxVal) * 100;
+        return `<div class="grid-tick-line ${t === 0 ? 'zero' : ''}" style="left:${pos}%;"></div>`;
+      }).join("");
+
+      html += `
+        <div class="chart-row panel-a-row" data-tip-title="${d.tipTitle}" data-tip-body="${d.tipBody}">
+          <div class="row-label ${d.labelClass}">${d.region}</div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone">
+                ${gridHtml}
+                <div class="bar-fill ${d.colorClass}" style="width:${barPct.toFixed(2)}%;"></div>
+                <div class="range-whisker" style="left:${minPct.toFixed(2)}%; width:${(maxPct - minPct).toFixed(2)}%;"></div>
+                <div class="range-cap" style="left:${minPct.toFixed(2)}%;"></div>
+                <div class="range-cap" style="left:${maxPct.toFixed(2)}%;"></div>
+                <div class="bar-value" style="left:${labelLeftPct.toFixed(2)}%;">
+                  ${d.pct.toFixed(1)}% <span class="muted">(${d.range})</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+
+    const axisTicksHtml = ticks.map((t, i) => {
+      const pos = (t / maxVal) * 100;
+      return `<span class="axis-tick ${i === 0 ? 'left-align' : ''}" style="left:${pos}%;">${t}%</span>`;
+    }).join("");
+
+    html += `
+      <div class="axis-row panel-a-axis">
+        <div class="axis-spacer"></div>
+        <div class="axis-track">
+          <div class="axis-scale-zone">${axisTicksHtml}</div>
+        </div>
+      </div>
+    `;
+
+    container.innerHTML = html;
+  }
+
+  // 4. Render Panel B (10 B to 100,000 B log10 scale)
+  function renderPanelB() {
+    const container = document.getElementById("panel-b-chart");
+    const minLog = 1; // 10 B
+    const maxLog = 5; // 100,000 B
+    const ticks = [
+      { val: 10, label: "10 B" },
+      { val: 100, label: "100 B" },
+      { val: 1000, label: "1 KB" },
+      { val: 10000, label: "10 KB" },
+      { val: 100000, label: "100 KB" }
+    ];
+
+    let html = "";
+    pqcSig.forEach((d) => {
+      const logPos = ((Math.log10(d.bytes) - minLog) / (maxLog - minLog)) * 100;
+      const gridHtml = ticks.map((t, i) => {
+        const pos = ((Math.log10(t.val) - minLog) / (maxLog - minLog)) * 100;
+        return `<div class="grid-tick-line ${i === 0 ? 'zero' : ''}" style="left:${pos}%;"></div>`;
+      }).join("");
+
+      html += `
+        <div class="chart-row" data-tip-title="${d.tipTitle}" data-tip-body="${d.tipBody}">
+          <div class="row-label ${d.labelClass}">
+            ${d.alg}
+            <span class="row-sub">${d.sub}</span>
+          </div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone">
+                ${gridHtml}
+                <div class="bar-fill ${d.colorClass}" style="width:${logPos.toFixed(2)}%;"></div>
+                <div class="bar-value" style="left:${logPos.toFixed(2)}%;">
+                  ${d.bytes.toLocaleString()} B
+                  <span class="mult-badge ${d.multClass}">(${d.mult})</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+
+    const axisTicksHtml = ticks.map((t, i) => {
+      const pos = ((Math.log10(t.val) - minLog) / (maxLog - minLog)) * 100;
+      return `<span class="axis-tick ${i === 0 ? 'left-align' : ''}" style="left:${pos}%;">${t.label}</span>`;
+    }).join("");
+
+    html += `
+      <div class="axis-row">
+        <div class="axis-spacer"></div>
+        <div class="axis-track">
+          <div class="axis-scale-zone">${axisTicksHtml}</div>
+        </div>
+      </div>
+    `;
+
+    container.innerHTML = html;
+  }
+
+  // 5. Render Panel C (KPI cards + 0% to 70% patch rate bars)
+  function renderPanelC() {
+    const kpiContainer = document.getElementById("panel-c-kpis");
+    kpiContainer.innerHTML = agenticKpis.map(k => `
+      <div class="kpi-card ${k.critical ? 'critical' : ''}" data-tip-title="${k.tipTitle}" data-tip-body="${k.tipBody}">
+        <div class="kpi-label">${k.label}</div>
+        <div class="kpi-val">${k.val}</div>
+        <div class="kpi-sub">${k.sub}</div>
+      </div>
+    `).join("");
+
+    const chartContainer = document.getElementById("panel-c-chart");
+    const maxVal = 70;
+    const ticks = [0, 10, 20, 30, 40, 50, 60, 70];
+    const unconstrainedPct = (patchRates[0].pct / maxVal) * 100;
+    const constrainedPct = (patchRates[1].pct / maxVal) * 100;
+
+    let html = "";
+    patchRates.forEach((d, idx) => {
+      const barPct = (d.pct / maxVal) * 100;
+      const gridHtml = ticks.map(t => {
+        const pos = (t / maxVal) * 100;
+        return `<div class="grid-tick-line ${t === 0 ? 'zero' : ''}" style="left:${pos}%;"></div>`;
+      }).join("");
+
+      let annotationHtml = "";
+      let valueLeft = barPct;
+      if (idx === 1) {
+        annotationHtml = `
+          <div class="ref-drop-line" style="left:${unconstrainedPct.toFixed(2)}%;"></div>
+          <div class="drop-span" style="left:${constrainedPct.toFixed(2)}%; width:${(unconstrainedPct - constrainedPct).toFixed(2)}%;">
+            <span class="drop-label">−39.1 pp drop</span>
+          </div>
+        `;
+        valueLeft = unconstrainedPct;
+      }
+
+      html += `
+        <div class="chart-row panel-c-row" data-tip-title="${d.tipTitle}" data-tip-body="${d.tipBody}">
+          <div class="row-label ${d.labelClass}">${d.mode}</div>
+          <div class="track-outer">
+            <div class="track-area">
+              <div class="scale-zone panel-c-zone">
+                ${gridHtml}
+                <div class="bar-fill ${d.colorClass}" style="width:${barPct.toFixed(2)}%;"></div>
+                ${annotationHtml}
+                <div class="bar-value" style="left:${valueLeft.toFixed(2)}%;">
+                  <span class="${idx === 1 ? 'mult-badge red' : ''}" style="margin-left:0;">${d.pct.toFixed(1)}%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+
+    const axisTicksHtml = ticks.map((t, i) => {
+      const pos = (t / maxVal) * 100;
+      return `<span class="axis-tick ${i === 0 ? 'left-align' : ''}" style="left:${pos}%;">${t}%</span>`;
+    }).join("");
+
+    html += `
+      <div class="axis-row panel-c-axis">
+        <div class="axis-spacer"></div>
+        <div class="axis-track">
+          <div class="axis-scale-zone panel-c-zone">${axisTicksHtml}</div>
+        </div>
+      </div>
+    `;
+
+    chartContainer.innerHTML = html;
+  }
+
+  // 6. Lightweight Pointer Tooltip
+  function bindTooltips() {
+    const tooltip = document.getElementById("tooltip");
+    const tTitle = document.getElementById("tooltip-title");
+    const tBody = document.getElementById("tooltip-body");
+
+    const targets = document.querySelectorAll("[data-tip-title]");
+    targets.forEach(el => {
+      el.addEventListener("mouseenter", (e) => {
+        tTitle.textContent = el.getAttribute("data-tip-title");
+        tBody.innerHTML = el.getAttribute("data-tip-body");
+        tooltip.style.display = "block";
+        positionTooltip(e);
+      });
+      el.addEventListener("mousemove", positionTooltip);
+      el.addEventListener("mouseleave", () => {
+        tooltip.style.display = "none";
+      });
+    });
+
+    function positionTooltip(e) {
+      const pad = 12;
+      const rect = tooltip.getBoundingClientRect();
+      let left = e.clientX + pad;
+      let top = e.clientY + pad;
+
+      if (left + rect.width > window.innerWidth - 8) {
+        left = e.clientX - rect.width - pad;
+      }
+      if (left < 8) left = 8;
+
+      if (top + rect.height > window.innerHeight - 8) {
+        top = e.clientY - rect.height - pad;
+      }
+      if (top < 8) top = 8;
+
+      tooltip.style.left = left + "px";
+      tooltip.style.top = top + "px";
+    }
+  }
+
+  renderPanelA();
+  renderPanelB();
+  renderPanelC();
+  bindTooltips();
+})();
+</script>
+
+</body></html>

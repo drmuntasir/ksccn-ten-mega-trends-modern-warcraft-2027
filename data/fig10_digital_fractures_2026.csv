@@ -1,0 +1,15 @@
+Panel,Metric,Value,Unit,Source
+A,Africa Mobile IP Geolocation Failure (>100 km),69.0,% (range 66-72%),CoderLegion Post-IP Audit 2026
+A,Asia Mobile IP Geolocation Failure (>100 km),57.0,% (range 53-61%),CoderLegion Post-IP Audit 2026
+A,Europe Mobile IP Geolocation Failure (>100 km),14.5,% (range 9-20%),CoderLegion Post-IP Audit 2026
+A,Global BGP ASPA Coverage,4.6,"% (4,135 / 89,880 ASNs)",CoderLegion Post-IP Audit 2026
+B,ECDSA P-256 Signature Size,64,Bytes (1.0x),NIST
+B,ML-DSA-44 Signature Size (FIPS 204),2420,Bytes (37.8x),NIST FIPS 204
+B,ML-DSA-65 Signature Size (FIPS 204),3309,Bytes (51.7x),NIST FIPS 204
+B,ML-DSA-87 Signature Size (CNSA 2.0),4627,Bytes (72.3x),NSA CNSA 2.0
+B,SLH-DSA Min Signature Size (FIPS 205),7856,Bytes (122.8x),NIST FIPS 205
+B,SLH-DSA Max Signature Size (FIPS 205),49856,Bytes (779.0x),NIST FIPS 205
+C,2027 Agentic AI Spend,382.7,USD Billion,Gartner Q3 2026
+C,2027 Dedicated AI Security Spend,4.8,USD Billion ($1:$79.73 ratio),Gartner Q3 2026
+C,Defensive Agent Patching (Unconstrained),54.3,% success,Microsoft / MashDigi 2026
+C,Defensive Agent Patching (Live-Service Constrained),15.2,% success (-39.1 pp),Microsoft / MashDigi 2026

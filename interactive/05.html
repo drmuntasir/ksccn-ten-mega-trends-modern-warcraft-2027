@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Global South 2027 Strategic Resilience Scorecard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #ffffff; color: #1e293b; padding: 20px 24px 16px; max-width: 760px; margin: 0 auto; }
+  h1.visual-title { font-size: 20px; font-weight: 700; line-height: 1.28; color: #0f172a; margin-bottom: 12px; }
+  .rule { height: 1.5px; background: #1e293b; margin-bottom: 14px; }
+  .panel { margin-bottom: 18px; }
+  .panel-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .panel-tag { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #1b365d; background: #eef3f8; border: 1px solid #cbd5e1; border-radius: 3px; padding: 2px 6px; margin-right: 8px; }
+  .panel-title { font-size: 13px; font-weight: 700; color: #0f172a; }
+  .panel-unit { font-size: 10.5px; color: #64748b; }
+  .legend { display: flex; gap: 14px; font-size: 10.5px; color: #475569; margin-bottom: 6px; flex-wrap: wrap; }
+  .leg-item { display: flex; align-items: center; gap: 5px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  svg { width: 100%; height: auto; display: block; }
+  .bar { transition: opacity 0.15s; cursor: pointer; }
+  .bar:hover { opacity: 0.82; }
+  .narrative { font-size: 11.5px; line-height: 1.48; color: #334155; border-top: 1px solid #cbd5e1; padding-top: 10px; margin-top: 4px; }
+  .sources { font-size: 10px; color: #64748b; margin-top: 6px; line-height: 1.4; }
+  #tooltip { position: fixed; pointer-events: none; background: #0f172a; color: #f8fafc; font-size: 11px; padding: 6px 9px; border-radius: 4px; opacity: 0; transition: opacity 0.12s; z-index: 99; max-width: 240px; }
+</style>
+</head>
+<body>
+<div id="tooltip"></div>
+<h1 class="visual-title">Global South Frontline States Enter 2027 Facing Divergent Defence Fiscal Burdens, Subsea Landing Asymmetry, and Tropical Energy-Compute Exposure</h1>
+<div class="rule"></div>
+
+<div class="panel">
+  <div class="panel-hdr">
+    <div><span class="panel-tag">Panel A</span><span class="panel-title">Defence Burden (% of GDP) &amp; Expenditure Across Major Developing &amp; Frontline States (2025)</span></div>
+    <div class="panel-unit">SIPRI April 2026</div>
+  </div>
+  <div class="legend">
+    <span class="leg-item"><span class="swatch" style="background:#b91c1c"></span>High Burden (&ge;5% GDP)</span>
+    <span class="leg-item"><span class="swatch" style="background:#1b365d"></span>Moderate Burden (1.5%&ndash;4.9% GDP)</span>
+    <span class="leg-item"><span class="swatch" style="background:#0d7a8a"></span>Global Average (2.5% GDP)</span>
+  </div>
+  <svg id="svg-a" viewBox="0 0 700 220" role="img" aria-label="Horizontal bar chart of 2025 military expenditure as percent of GDP across major developing and frontline states"></svg>
+</div>
+
+<div class="panel">
+  <div class="panel-hdr">
+    <div><span class="panel-tag">Panel B</span><span class="panel-title">Subsea Cable Landing Redundancy Across Selected Indo-Pacific Littoral States</span></div>
+    <div class="panel-unit">Active cable landings</div>
+  </div>
+  <div class="legend">
+    <span class="leg-item"><span class="swatch" style="background:#1b365d"></span>Multi-Route Hub (&ge;10 landings)</span>
+    <span class="leg-item"><span class="swatch" style="background:#d97706"></span>Constrained Littoral Corridor (2&ndash;5 landings)</span>
+  </div>
+  <svg id="svg-b" viewBox="0 0 700 165" role="img" aria-label="Horizontal bar chart comparing active subsea cable landings across Indo-Pacific littoral states"></svg>
+</div>
+
+<div class="panel">
+  <div class="panel-hdr">
+    <div><span class="panel-tag">Panel C</span><span class="panel-title">10 MW Tropical Sovereign AI/C2 Hub: Annual LNG Fuel Cost by Cooling Architecture</span></div>
+    <div class="panel-unit">USD Millions / Yr (7.0 MMBtu/MWh CCGT)</div>
+  </div>
+  <div class="legend">
+    <span class="leg-item"><span class="swatch" style="background:#dc2626"></span>Legacy Tropical Air Cooling (PUE ~1.65)</span>
+    <span class="leg-item"><span class="swatch" style="background:#15803d"></span>Warm-Water Liquid Cooling (SS 726:2026, &minus;30.9% Fuel &amp; FX)</span>
+  </div>
+  <svg id="svg-c" viewBox="0 0 700 168" role="img" aria-label="Grouped horizontal bar chart of annual LNG fuel cost for a 10 MW tropical sovereign AI/C2 hub under air cooling versus warm-water liquid cooling"></svg>
+</div>
+
+<div class="narrative">
+  Three empirical stress points define Global South resilience entering 2027. First, defence fiscal burdens diverge sharply—from <b>8.8% of GDP</b> in Algeria ($25.4B) and <b>6.5%</b> in Saudi Arabia ($83.2B) to <b>2.3%</b> in India ($92.1B) and <b>1.9%</b> in T&uuml;rkiye ($30.0B)—while LDC-graduating states face acute operating-cost compression (&gt;90% recurrent spend) and ODA contraction (&minus;23.1% real in 2025). Second, subsea landing asymmetry leaves two-cable littoral states exposed to <b>69-day single-fault outages</b> versus <b>10&ndash;23 active landings</b> in regional hubs. Third, applying tropical warm-water liquid cooling to a 10 MW sovereign AI/C2 hub cuts annual LNG foreign-exchange burn by <b>30.9%</b>—saving up to <b>$6.83M/yr</b> at $28/MMBtu chokepoint gas prices.
+</div>
+<div class="sources">
+  <b>Data sources:</b> SIPRI Military Expenditure Database (April 2026); TeleGeography Submarine Cable Map (2025/2026); KSCCN 10 MW Tropical Sovereign AI/C2 Hub LNG Cooling Model (7.0 MMBtu/MWh CCGT heat rate; SS 726:2026 benchmark).
+</div>
+
+<script>
+const tip = document.getElementById("tooltip");
+function bindTip(el, html) {
+  el.addEventListener("mousemove", e => {
+    tip.innerHTML = html;
+    tip.style.opacity = "1";
+    tip.style.left = (e.clientX + 12) + "px";
+    tip.style.top = (e.clientY - 28) + "px";
+  });
+  el.addEventListener("mouseleave", () => { tip.style.opacity = "0"; });
+}
+function svgEl(tag, attrs, text) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, v);
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+// Panel A: SIPRI 2025 % GDP
+const dataA = [
+  { label: "Algeria ($25.4B)", val: 8.8, color: "#b91c1c" },
+  { label: "Saudi Arabia ($83.2B)", val: 6.5, color: "#b91c1c" },
+  { label: "South Korea ($47.8B)", val: 2.6, color: "#1b365d" },
+  { label: "World Average ($2,887B)", val: 2.5, color: "#0d7a8a" },
+  { label: "India ($92.1B)", val: 2.3, color: "#1b365d" },
+  { label: "Türkiye ($30.0B)", val: 1.9, color: "#1b365d" },
+  { label: "China ($336.0B, est.)", val: 1.7, color: "#1b365d" },
+];
+const svgA = document.getElementById("svg-a");
+const maxA = 10.0, x0A = 178, wA = 445;
+[0, 2.5, 5.0, 7.5, 10.0].forEach(t => {
+  const x = x0A + (t / maxA) * wA;
+  svgA.appendChild(svgEl("line", { x1: x, y1: 6, x2: x, y2: 196, stroke: t === 2.5 ? "#0d7a8a" : "#e2e8f0", "stroke-dasharray": t === 2.5 ? "3,3" : "none", "stroke-width": t === 2.5 ? 1.2 : 1 }));
+  svgA.appendChild(svgEl("text", { x, y: 212, "text-anchor": "middle", "font-size": 10, fill: "#64748b" }, t + "%"));
+});
+dataA.forEach((d, i) => {
+  const y = 10 + i * 26;
+  const bw = (d.val / maxA) * wA;
+  svgA.appendChild(svgEl("text", { x: x0A - 8, y: y + 14, "text-anchor": "end", "font-size": 11, fill: "#1e293b", "font-weight": d.label.startsWith("World") ? "700" : "500" }, d.label));
+  const r = svgEl("rect", { class: "bar", x: x0A, y: y + 2, width: bw, height: 17, rx: 2, fill: d.color });
+  bindTip(r, "<b>" + d.label + "</b><br>2025 Military Burden: " + d.val.toFixed(1) + "% of GDP (SIPRI)");
+  svgA.appendChild(r);
+  svgA.appendChild(svgEl("text", { x: x0A + bw + 6, y: y + 14, "font-size": 11, "font-weight": "700", fill: d.color }, d.val.toFixed(1) + "%"));
+});
+
+// Panel B: Subsea cable landings
+const dataB = [
+  { label: "Malaysia (Malacca Hinge)", val: 23, color: "#1b365d" },
+  { label: "India (Dual-Ocean Hub)", val: 19, color: "#1b365d" },
+  { label: "Sri Lanka (Indian Ocean Hub)", val: 10, color: "#1b365d" },
+  { label: "Dual-Cable Bay of Bengal Littoral", val: 2, color: "#d97706" },
+];
+const svgB = document.getElementById("svg-b");
+const maxB = 25, x0B = 205, wB = 415;
+[0, 5, 10, 15, 20, 25].forEach(t => {
+  const x = x0B + (t / maxB) * wB;
+  svgB.appendChild(svgEl("line", { x1: x, y1: 6, x2: x, y2: 140, stroke: "#e2e8f0", "stroke-width": 1 }));
+  svgB.appendChild(svgEl("text", { x, y: 156, "text-anchor": "middle", "font-size": 10, fill: "#64748b" }, String(t)));
+});
+dataB.forEach((d, i) => {
+  const y = 12 + i * 31;
+  const bw = (d.val / maxB) * wB;
+  svgB.appendChild(svgEl("text", { x: x0B - 8, y: y + 16, "text-anchor": "end", "font-size": 11, fill: "#1e293b", "font-weight": d.val <= 2 ? "700" : "500" }, d.label));
+  const r = svgEl("rect", { class: "bar", x: x0B, y: y + 2, width: bw, height: 20, rx: 2, fill: d.color });
+  bindTip(r, "<b>" + d.label + "</b><br>" + d.val + " active subsea cable landings");
+  svgB.appendChild(r);
+  const lbl = d.val <= 2 ? d.val + " landings (69-day single-fault exposure)" : d.val + " landings";
+  svgB.appendChild(svgEl("text", { x: x0B + bw + 7, y: y + 16, "font-size": 11, "font-weight": "700", fill: d.color }, lbl));
+});
+
+// Panel C: 10 MW LNG Fuel Cost
+const dataC = [
+  { label: "$10.0 / MMBtu (Pre-War)", air: 7.89, liq: 5.45, save: 2.44 },
+  { label: "$16.5 / MMBtu (2026 Spot Avg)", air: 13.02, liq: 9.00, save: 4.02 },
+  { label: "$28.0 / MMBtu (Chokepoint Peak)", air: 22.10, liq: 15.27, save: 6.83 },
+];
+const svgC = document.getElementById("svg-c");
+const maxC = 25, x0C = 205, wC = 415;
+[0, 5, 10, 15, 20, 25].forEach(t => {
+  const x = x0C + (t / maxC) * wC;
+  svgC.appendChild(svgEl("line", { x1: x, y1: 6, x2: x, y2: 144, stroke: "#e2e8f0", "stroke-width": 1 }));
+  svgC.appendChild(svgEl("text", { x, y: 160, "text-anchor": "middle", "font-size": 10, fill: "#64748b" }, "$" + t + "M"));
+});
+dataC.forEach((d, i) => {
+  const y = 12 + i * 44;
+  svgC.appendChild(svgEl("text", { x: x0C - 8, y: y + 20, "text-anchor": "end", "font-size": 11, fill: "#1e293b", "font-weight": "600" }, d.label));
+  const bw1 = (d.air / maxC) * wC;
+  const bw2 = (d.liq / maxC) * wC;
+  const r1 = svgEl("rect", { class: "bar", x: x0C, y: y + 2, width: bw1, height: 14, rx: 2, fill: "#dc2626" });
+  const r2 = svgEl("rect", { class: "bar", x: x0C, y: y + 19, width: bw2, height: 14, rx: 2, fill: "#15803d" });
+  bindTip(r1, "<b>Air Cooling (" + d.label + ")</b><br>$" + d.air.toFixed(2) + "M / year");
+  bindTip(r2, "<b>Warm-Water Liquid Cooling (" + d.label + ")</b><br>$" + d.liq.toFixed(2) + "M / year (Saves $" + d.save.toFixed(2) + "M/yr)");
+  svgC.appendChild(r1);
+  svgC.appendChild(r2);
+  svgC.appendChild(svgEl("text", { x: x0C + bw1 + 6, y: y + 13, "font-size": 10.5, "font-weight": "700", fill: "#dc2626" }, "$" + d.air.toFixed(2) + "M"));
+  svgC.appendChild(svgEl("text", { x: x0C + bw2 + 6, y: y + 30, "font-size": 10.5, "font-weight": "700", fill: "#15803d" }, "$" + d.liq.toFixed(2) + "M (Save $" + d.save.toFixed(2) + "M/yr)"));
+});
+</script>
+</body>
+</html>

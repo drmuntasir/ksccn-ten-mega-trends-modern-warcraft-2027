@@ -1,0 +1,16 @@
+Panel,System,Category,Value,Unit,Source
+A,THAAD (Gulf Partners),Defensive Interceptor,60.0,% pre-war stock depleted (16 days),RUSI / Payne Institute
+A,Blue Sparrow ALBM (Israel),Offensive Strike,56.0,% pre-war stock depleted,RUSI / Payne Institute
+A,THAAD (Israel),Defensive Interceptor,45.8,% pre-war stock depleted,RUSI / Payne Institute
+A,THAAD (U.S.),Defensive Interceptor,39.6,% pre-war stock depleted,RUSI / Payne Institute
+A,Patriot PAC-3 (Gulf Partners),Defensive Interceptor,32.1,"% pre-war stock depleted (1,285 fired)",RUSI / Payne Institute
+A,GBU-57 MOP (U.S.),Offensive Strike,32.0,% pre-war stock depleted,RUSI / Payne Institute
+A,JASSM / JASSM-ER (U.S.),Offensive Strike,26.1,% pre-war stock depleted,RUSI / Payne Institute
+A,SM-2 / SM-3 / SM-6 (U.S. Navy),Defensive Interceptor,17.2,% pre-war stock depleted,RUSI / Payne Institute
+A,Tomahawk TLAM (U.S.),Offensive Strike,16.7,% pre-war stock depleted,RUSI / Payne Institute
+B,Sting Interceptor Drone,Rebalanced Defence,2500,USD unit cost,MigFlug / Defense One
+B,Shahed-136 OWA Drone (midpoint),Offensive Saturation,35000,USD unit cost ($20k-$50k),RUSI / Payne Institute
+B,GLSDB Guided Bomb,Precision Munition,40000,USD unit cost,Defense One
+B,M982 Excalibur Shell,Precision Munition,100000,USD unit cost,Defense One
+B,GMLRS Rocket,Precision Munition,160000,USD unit cost,Defense One
+B,Patriot PAC-3 MSE (midpoint),Legacy Exquisite Defence,3850000,USD unit cost ($3.7M-$4.0M),Lockheed Martin / Defence Arabia

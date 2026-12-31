@@ -1,0 +1,15 @@
+Panel,Item,Value_1,Value_2,Unit,Source
+A,Algeria,8.8,25.4,% GDP / USD B,SIPRI April 2026
+A,Saudi Arabia,6.5,83.2,% GDP / USD B,SIPRI April 2026
+A,South Korea,2.6,47.8,% GDP / USD B,SIPRI April 2026
+A,World Average,2.5,2887.0,% GDP / USD B,SIPRI April 2026
+A,India,2.3,92.1,% GDP / USD B,SIPRI April 2026
+A,Türkiye,1.9,30.0,% GDP / USD B,SIPRI April 2026
+A,China (est.),1.7,336.0,% GDP / USD B,SIPRI April 2026
+B,Malaysia,23,,Active subsea cable landings,TeleGeography
+B,India,19,,Active subsea cable landings,TeleGeography
+B,Sri Lanka,10,,Active subsea cable landings,TeleGeography
+B,Dual-Cable Bay of Bengal Littoral,2,,Active subsea cable landings,TeleGeography / Regional Audit
+C,10 MW Hub @ $10.0/MMBtu (Air vs Liquid),7.89,5.45,USD M/yr (Save $2.44M/yr),KSCCN CCGT Cooling Model
+C,10 MW Hub @ $16.5/MMBtu (Air vs Liquid),13.02,9.0,USD M/yr (Save $4.02M/yr),KSCCN CCGT Cooling Model
+C,10 MW Hub @ $28.0/MMBtu (Air vs Liquid),22.1,15.27,USD M/yr (Save $6.83M/yr),KSCCN CCGT Cooling Model

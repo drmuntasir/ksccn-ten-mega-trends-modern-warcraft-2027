@@ -1,0 +1,47 @@
+cff-version: 1.2.0
+message: If you use this paper or its data, please cite the paper.
+title: 'Ten Mega Trends in Modern Warcraft for 2027: A KSCCN Foresight Paper on Multi-Domain Warfare, Algorithmic Doctrine, and Sovereign Resilience'
+type: dataset
+authors: &id001
+- family-names: Mamun
+  given-names: Syed Muntasir
+  orcid: https://orcid.org/0000-0001-6845-2853
+date-released: '2026-12-31'
+license: CC-BY-4.0
+repository-code: https://github.com/drmuntasir/ksccn-ten-mega-trends-modern-warcraft-2027
+identifiers:
+- type: doi
+  value: 10.5281/zenodo.25819033
+  description: Published paper (Zenodo)
+preferred-citation:
+  type: article
+  title: 'Ten Mega Trends in Modern Warcraft for 2027: A KSCCN Foresight Paper on Multi-Domain Warfare, Algorithmic Doctrine, and Sovereign Resilience'
+  authors: *id001
+  journal: KSCCN
+  publisher:
+    name: KSCCN
+  year: 2026
+  month: 12
+  doi: 10.5281/zenodo.25819033
+  license: CC-BY-4.0
+references:
+- type: article
+  title: 'Sovereign Statecraft in the Neural Age: A Comprehensive KSCCN Mega Trends Paper (2027–2035)'
+  authors: *id001
+  year: 2026
+  journal: KSCCN
+  doi: 10.5281/zenodo.25755330
+  url: https://github.com/drmuntasir/ksccn-sovereign-statecraft-neural-age-mega-trends
+- type: article
+  title: 'Ten Mega Predictions for Technology: A KSCCN foresight paper drawn from the author''s enquiries across sovereign AI, quantum security, trade, energy and cognitive statecraft'
+  authors: *id001
+  year: 2026
+  journal: KSCCN
+  doi: 10.5281/zenodo.25754688
+  url: https://github.com/drmuntasir/ksccn-ten-mega-predictions-technology
+keywords:
+- ksccn
+- defence
+- strategic-foresight
+- global-south
+- dataset

@@ -1,0 +1,1681 @@
+<!DOCTYPE html><html lang="en" data-theme="light" data-theme-locked="true"><head><script data-bard-client-injected="true">
+  document.addEventListener('input', (event) => {
+    if (event.target && (event.target.isContentEditable || event.target.hasAttribute('contenteditable'))) {
+      const clonedDoc = document.cloneNode(true);
+      const injectedScripts = clonedDoc.querySelectorAll('[data-bard-client-injected="true"]');
+      injectedScripts.forEach(el => el.remove());
+      window.parent.postMessage({
+        type: 'inlineEdit',
+        html: '<!DOCTYPE html>\n' + clonedDoc.documentElement.outerHTML
+      }, '*');
+    }
+  });
+</script><script data-bard-client-injected="true">(function(){'use strict';window.addEventListener("message",a=>{a.data&&a.data.type==="SUPPLEMENTAL_DATA_UPDATE"&&window.dispatchEvent(new CustomEvent("supplementaldataupdate",{detail:a.data.data}))});}).call(this);
+</script><script data-bard-client-injected="true">(function(){'use strict';function k(c){c=Number(c.replace(/px$/,""));return Number.isFinite(c)?c:0}var m=new Set("SCRIPT STYLE TEMPLATE LINK META NOSCRIPT".split(" "));function n(c){var a=[],b=e=>{for(let f of e.children)m.has(f.tagName.toUpperCase())||(window.getComputedStyle(f).display==="contents"?b(f):a.push(f))};b(c);return a};var p={scrollY:0,paddingBottom:0,borderBottomWidth:0},q=0,r=0;
+function t(c=!1){var a=document.body;var b=document.documentElement;b=Math.max(a.scrollHeight,a.offsetHeight,b.offsetHeight,b.scrollHeight);var e=!!window.__gdmMeasureContentHeight;if(e){var f=[];for(h of n(a)){var g=h.getBoundingClientRect();let l=window.getComputedStyle(h);(l.position==="absolute"||l.position==="fixed")&&g.width<=1&&g.height<=1||f.push({bottom:g.bottom,width:g.width,height:g.height,marginBottom:k(l.marginBottom),h:l.position==="fixed"})}var h=f}else h=[];e?(a=window.getComputedStyle(a),
+a={scrollY:window.scrollY||0,paddingBottom:k(a.paddingBottom),borderBottomWidth:k(a.borderBottomWidth)}):a=p;if(e){e=a.paddingBottom===0&&a.borderBottomWidth===0;f=0;g=!1;for(var d of h){if(d.h)continue;if(d.width===0&&d.height===0)continue;h=d.bottom+(e?0:d.marginBottom);if(!g||h>f)f=h,g=!0}g&&(d=Math.ceil(f+a.scrollY+a.paddingBottom+a.borderBottomWidth),b=d>0?d:b)}d=document.documentElement.scrollWidth||document.body.scrollWidth;b>0&&d>0&&(c||b!==q||d!==r)&&(q=b,r=d,window.parent.postMessage({type:"contentDimensions",
+height:b,width:d},"*"))}var u=0;function v(){u||(u=typeof window.requestAnimationFrame==="function"?window.requestAnimationFrame(()=>{u=0;t()}):setTimeout(()=>{u=0;t()},16))}
+window.addEventListener("load",()=>{t(!0);setTimeout(()=>{t(!0)},500);if(window.ResizeObserver){let c=new WeakSet,a=new ResizeObserver(()=>{t()}),b=()=>{c.has(document.body)||(c.add(document.body),a.observe(document.body));for(let e of n(document.body))c.has(e)||(c.add(e),a.observe(e))};b();(new MutationObserver(()=>{b();v()})).observe(document.body,{attributes:!0,childList:!0,subtree:!0})}else(new MutationObserver(v)).observe(document.body,{attributes:!0,childList:!0,subtree:!0,characterData:!0})});}).call(this);
+</script><script data-bard-client-injected="true">
+let realOriginalGetUserMedia = null;
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+  realOriginalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+}
+
+(function() {
+  if (navigator.mediaDevices && navigator.mediaDevices.__proto__) {
+    try {
+      Object.defineProperty(navigator.mediaDevices.__proto__, 'getUserMedia', {
+        get: function() {
+          return undefined; // Or throw an error
+        },
+        configurable: false
+      });
+    } catch (error) {
+      console.error("Error defining prototype getter:", error);
+    }
+  }
+})();
+
+(function() {
+  const pendingMediaResolvers = {};
+  let nextMediaPromiseId = 0;
+
+  function requestMediaPermissions(constraints) {
+    const mediaPromiseId = nextMediaPromiseId++;
+    const promise = new Promise((resolve, reject) => {
+      pendingMediaResolvers[mediaPromiseId] = (granted) => {
+        delete pendingMediaResolvers[mediaPromiseId];
+        resolve(granted);
+      };
+    });
+
+    window.parent.postMessage({
+      type: 'requestMediaPermission',
+      constraints: constraints,
+      promiseId: mediaPromiseId,
+    }, '*');
+
+    return promise;
+  }
+
+  let originalGetUserMedia = realOriginalGetUserMedia;
+
+  function interceptGetUserMedia() {
+    if (navigator.mediaDevices) {
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: function(constraints) {
+          return requestMediaPermissions(constraints).then((granted) => {
+            if (granted) {
+              if (originalGetUserMedia) {
+                return originalGetUserMedia(constraints);
+              } else {
+                throw new Error("Original getUserMedia not available.");
+              }
+            } else {
+              throw new DOMException('Permission denied', 'NotAllowedError');
+            }
+          });
+        },
+        writable: false,
+        configurable: false
+      });
+    }
+  }
+
+  interceptGetUserMedia();
+
+  const observer = new MutationObserver(function(mutationsList, observer) {
+    for (const mutation of mutationsList) {
+      if (mutation.type === 'reconfigured' && mutation.name === 'getUserMedia' && mutation.object === navigator.mediaDevices) {
+        interceptGetUserMedia();
+      } else if (mutation.type === 'attributes' && mutation.attributeName === 'getUserMedia' && mutation.target === navigator.mediaDevices) {
+        interceptGetUserMedia();
+      } else if (mutation.type === 'childList' && mutation.addedNodes) {
+        mutation.addedNodes.forEach(node => {
+          if (node === navigator.mediaDevices) {
+            interceptGetUserMedia();
+          }
+        });
+      }
+    }
+  });
+
+  function interceptSpeechRecognition() {
+    if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
+      return;
+    }
+
+    const OriginalSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const SpeechRecognitionWrapper = function(...args) {
+      const recognizer = new OriginalSpeechRecognition(...args);
+      const originalStart = recognizer.start.bind(recognizer);
+
+      recognizer.start = function() {
+        requestMediaPermissions({ audio: true }).then(granted => {
+          if (granted) {
+            originalStart();
+          } else {
+            const errorEvent = new SpeechRecognitionErrorEvent('error');
+            errorEvent.error = 'not-allowed'; // This is the standard error for permission denial.
+            recognizer.dispatchEvent(errorEvent);
+          }
+        });
+      };
+
+      return recognizer;
+    };
+
+    SpeechRecognitionWrapper.prototype = OriginalSpeechRecognition.prototype;
+    SpeechRecognitionWrapper.prototype.constructor = SpeechRecognitionWrapper;
+
+    if (window.SpeechRecognition) {
+      window.SpeechRecognition = SpeechRecognitionWrapper;
+    }
+    if (window.webkitSpeechRecognition) {
+      window.webkitSpeechRecognition = SpeechRecognitionWrapper;
+    }
+  }
+
+  interceptSpeechRecognition();
+
+  window.addEventListener('message', function(event) {
+    if (event.data) {
+      if (event.data.type === 'resolveMediaPermission') {
+        const { promiseId, granted } = event.data;
+        if (pendingMediaResolvers[promiseId]) {
+          pendingMediaResolvers[promiseId](granted);
+        }
+      }
+    }
+  });
+
+})();</script><script ws-interception-config="{&quot;parentOrigin&quot;:&quot;https://gemini.google.com&quot;,&quot;proxiedDomains&quot;:[]}" data-bard-client-injected="true">(function(){'use strict';var u=typeof Object.defineProperties=="function"?Object.defineProperty:function(b,d,e){if(b==Array.prototype||b==Object.prototype)return b;b[d]=e.value;return b};function v(b){b=["object"==typeof globalThis&&globalThis,b,"object"==typeof window&&window,"object"==typeof self&&self,"object"==typeof global&&global];for(var d=0;d<b.length;++d){var e=b[d];if(e&&e.Math==Math)return e}throw Error("Cannot find global object");}var w=v(this);
+function y(b,d){if(d)a:{var e=w;b=b.split(".");for(var h=0;h<b.length-1;h++){var k=b[h];if(!(k in e))break a;e=e[k]}b=b[b.length-1];h=e[b];d=d(h);d!=h&&d!=null&&u(e,b,{configurable:!0,writable:!0,value:d})}}function z(b){function d(h){return b.next(h)}function e(h){return b.throw(h)}return new Promise(function(h,k){function m(n){n.done?h(n.value):Promise.resolve(n.value).then(d,e).then(m,k)}m(b.next())})}y("globalThis",function(b){return b||w});/*
+
+ Copyright The Closure Library Authors.
+ SPDX-License-Identifier: Apache-2.0
+*/
+function A(b,d){function e(){}e.prototype=d.prototype;b.i=d.prototype;b.prototype=new e;b.prototype.constructor=b;b.h=function(h,k,m){for(var n=Array(arguments.length-2),p=2;p<arguments.length;p++)n[p-2]=arguments[p];return d.prototype[k].apply(h,n)}};function B(b,d,e="*"){function h(a){if(typeof a==="string")return F.encode(a).buffer;if(a instanceof ArrayBuffer)return a.slice(0);if(ArrayBuffer.isView(a))return a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength);throw Error("Invalid data type");}function k(a){a=h(a);var f={type:"send",data:new Uint8Array(a)},g;(g=r)==null||g.postMessage(f,[a])}function m(){if(!r)throw Error("Data port not captured yet.");r.onmessage=a=>{if(a.data.type==="message"){a=new MessageEvent("message",{data:G.decode(a.data.data)});
+let f;(f=c.onmessage)==null||f.call(c,a);c.dispatchEvent(a)}}}function n(){if(!t)throw Error("Control port not captured yet.");t.onmessage=a=>{switch(a.data.type){case "open":l=1;var f=new Event("open"),g;(g=c.onopen)==null||g.call(c,f);c.dispatchEvent(f);q.forEach(H=>{k(H)});q=[];break;case "close":g=a.data;l=3;g=new CloseEvent("close",{code:g.code,reason:g.reason,wasClean:g.wasClean});(f=c.onclose)==null||f.call(c,g);c.dispatchEvent(g);break;case "error":l=3;f=new Event("error");let x;(x=c.onerror)==
+null||x.call(c,f);c.dispatchEvent(f)}}}function p(a){return z(function*(){var f=new MessageChannel;t=f.port1;var g=new MessageChannel;r=g.port1;n();m();window.parent.postMessage({type:"websocket_open",portOrdering:["control","data"],url:b,protocols:a||[],connectionId:I},e,[f.port2,g.port2])}())}var c=Reflect.construct(EventTarget,[],new.target);c.CONNECTING=0;c.OPEN=1;c.CLOSING=2;c.CLOSED=3;c.url=b;c.binaryType="arraybuffer";c.protocol="";c.extensions="";var l=0,t=null,r=null,q=[],F=new TextEncoder,
+G=new TextDecoder;c.onopen=null;c.onmessage=null;c.onclose=null;c.onerror=null;Object.defineProperty(c,"readyState",{get:()=>l,enumerable:!0,configurable:!0});Object.defineProperty(c,"bufferedAmount",{get:()=>{var a=0;q.forEach(f=>{a+=typeof f==="string"?f.length:f.byteLength});return a},enumerable:!0,configurable:!0});var I=function(){var a;return((a=globalThis.crypto)==null?0:a.randomUUID)?globalThis.crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,f=>{var g=Math.random()*
+16|0;return(f==="x"?g:g&3|8).toString(16)})}();c.send=a=>{if(l===1)a instanceof Blob?a.arrayBuffer().then(f=>{k(f)}):k(a);else if(l===0)if(typeof a==="string")q.push(a);else if(a instanceof ArrayBuffer||ArrayBuffer.isView(a))q.push(h(a));else throw Error("Sending Blob is not supported before the connection is open.");else console.debug("WebSocket send called in CLOSING or CLOSED state; ignored.")};c.close=(a=1E3,f="")=>{if(l!==2&&l!==3){l=2;a={type:"close",code:a,reason:f,wasClean:a===1E3};var g;
+(g=t)==null||g.postMessage(a)}};Promise.resolve().then(()=>p(d));return c}A(B,EventTarget);var C=document.currentScript,D=C==null?void 0:C.getAttribute("ws-interception-config");if(!D)throw Error("WebSocket Interceptor: Missing ws-interception-config attribute in the script tag.");var E=JSON.parse(D);if(!E.parentOrigin||typeof E.parentOrigin!=="string")throw Error("WebSocket Interceptor: Invalid parentOrigin in ws-interception-config");
+(function(b){var d=Object.getOwnPropertyDescriptor(window,"WebSocket");if(!d||d.writable||d.configurable)d=Object.assign(function(e,h){try{let k=(new URL(e)).hostname;if(b.proxiedDomains.some(m=>k===m||k.endsWith(`.${m}`)))return new B(e,h,b.parentOrigin)}catch(k){throw window.parent.postMessage({type:"websocket_blocked",url:e,reason:"blocked_invalid_url"},b.parentOrigin),new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");}window.parent.postMessage({type:"websocket_blocked",
+url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");},{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3}),Object.defineProperty(window,"WebSocket",{value:d,writable:!1,configurable:!1})})({proxiedDomains:E.proxiedDomains||[],parentOrigin:E.parentOrigin});}).call(this);
+</script><script data-bard-client-injected="true">((function(modelInformation) {
+  const originalFetch = window.fetch;
+  // TODO: b/421908508 - Move these out of the script and match all generative AI model calls.
+  let googleLlmBaseApiUrls = [
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':streamGenerateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predict',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predictLongRunning',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageEditModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageTransformModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predict',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predictLongRunning',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.ttsModelName + ':generateContent',
+  ];
+  modelInformation.deprecatedTextModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+    );
+  });
+  modelInformation.deprecatedImageModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predict',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predictLongRunning',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+  modelInformation.deprecatedGenerateImageModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+  modelInformation.deprecatedImageTransformModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+
+  const pendingFetchResolvers = {};
+  let nextPromiseId = 0;
+
+  function handleStringInput(input, optionsArgument) {
+    const actualUrl = input;
+    const fetchCallArgs = [actualUrl, optionsArgument];
+    const effectiveOptions = optionsArgument || {};
+    const bodyForApiKeyCheck = effectiveOptions.body;
+    const bodyForPostMessage = effectiveOptions.body;
+    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
+  }
+
+  function handleRequestInput(input, optionsArgument) {
+    const actualUrl = input.url;
+    const fetchCallArgs = [input, optionsArgument];
+    const effectiveOptions = { method: input.method, headers: new Headers(input.headers) };
+    let bodyForApiKeyCheck;
+    let bodyForPostMessage;
+
+    if (optionsArgument) {
+      if (optionsArgument.method) effectiveOptions.method = optionsArgument.method;
+      if (optionsArgument.headers) effectiveOptions.headers = new Headers(optionsArgument.headers);
+      if ('body' in optionsArgument) {
+        bodyForApiKeyCheck = optionsArgument.body;
+        bodyForPostMessage = optionsArgument.body;
+      } else {
+        bodyForApiKeyCheck = undefined;
+        bodyForPostMessage = input.body;
+      }
+    } else {
+      bodyForApiKeyCheck = undefined;
+      bodyForPostMessage = input.body;
+    }
+    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
+  }
+
+  window.fetch = function(input, optionsArgument) {
+    let actualUrl;
+    let fetchCallArgs;
+    let effectiveOptions = {};
+    let bodyForApiKeyCheck;
+    let bodyForPostMessage;
+
+    if (typeof input === 'string') {
+      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleStringInput(input, optionsArgument));
+    } else if (input instanceof Request) {
+      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleRequestInput(input, optionsArgument));
+    } else {
+      return originalFetch.apply(window, [input, optionsArgument]);
+    }
+
+    effectiveOptions.method = effectiveOptions.method || 'GET';
+    if (!effectiveOptions.headers) {
+      effectiveOptions.headers = new Headers();
+    }
+
+
+    if (typeof actualUrl === 'string' && googleLlmBaseApiUrls.some((url) => actualUrl.startsWith(url))) {
+      let apiKeyIsNull = true;
+
+      const regex = new RegExp("models/([^:]+)");
+      const modelNameMatch = actualUrl.match(regex);
+      const modelName = modelNameMatch ? modelNameMatch[1] : 'unspecified';
+
+
+      try {
+        const urlObject = new URL(actualUrl);  // Use URL object for robust parsing
+        const apiKeyParam = urlObject.searchParams.get('key');
+        if (apiKeyParam) {
+          apiKeyIsNull = false;
+        }
+      } catch (e) {
+        // Continue checks even if URL parsing fails
+      }
+
+      if (apiKeyIsNull && effectiveOptions.headers) {
+        const h = new Headers(effectiveOptions.headers);
+        const apiKeyHeaderValue = h.get('X-API-Key') || h.get('x-api-key');
+        if (apiKeyHeaderValue) {
+          apiKeyIsNull = false;
+          return originalFetch.apply(window, fetchCallArgs);
+        }
+      }
+
+      if (apiKeyIsNull && effectiveOptions.method && ['POST', 'PUT', 'PATCH'].includes(effectiveOptions.method.toUpperCase()) && typeof bodyForApiKeyCheck === 'string') {
+        try {
+          const bodyData = JSON.parse(bodyForApiKeyCheck);
+          if (bodyData && bodyData.apiKey) {
+            apiKeyIsNull = false;
+            return originalFetch.apply(window, fetchCallArgs);
+          }
+        } catch (e) {
+          // Ignore JSON parsing errors
+        }
+      }
+
+      if(apiKeyIsNull) {
+        const promiseId = nextPromiseId++;
+        const promise = new Promise((resolve) => {
+          pendingFetchResolvers[promiseId] = (resolvedResponse) => {
+            delete pendingFetchResolvers[promiseId];
+            resolve(resolvedResponse);
+          };
+        });
+
+        let serializedBodyForPostMessage;
+        if (typeof bodyForPostMessage === 'string' || bodyForPostMessage == null) {
+            serializedBodyForPostMessage = bodyForPostMessage;
+        } else if (bodyForPostMessage instanceof ReadableStream) {
+            serializedBodyForPostMessage = null;
+        } else {
+            try {
+                serializedBodyForPostMessage = JSON.stringify(bodyForPostMessage);
+            } catch (e) {
+                serializedBodyForPostMessage = null;
+            }
+        }
+
+        const messageOptions = {
+            method: effectiveOptions.method,
+            headers: Object.fromEntries(new Headers(effectiveOptions.headers).entries()),
+            body: serializedBodyForPostMessage
+        };
+
+        window.parent.postMessage({
+          type: 'requestFetch',
+          url: actualUrl,
+          modelName: modelName,
+          options: messageOptions,
+          promiseId: promiseId,
+        }, '*');
+
+        return promise;
+      }
+      return originalFetch.apply(window, fetchCallArgs);
+    }
+    return originalFetch.apply(window, fetchCallArgs);
+  };
+
+  window.addEventListener('message', function(event) {
+    if (event.data && event.data.type === 'resolveFetch') {
+      const { promiseId, response } = event.data;
+      if (pendingFetchResolvers[promiseId]) {
+        try {
+          const reconstructedResponse = new Response(response.body, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: new Headers(response.headers),
+          });
+          pendingFetchResolvers[promiseId](reconstructedResponse);
+        } catch (error) {
+          pendingFetchResolvers[promiseId](new Response(null, { status: 500, statusText: "Interceptor Response Reconstruction Error" }));
+        }
+      }
+    }
+  });
+
+}))({"textModelName":"gemini-3.5-flash-lite","imageModelName":"imagen-4.0-generate-001","imageEditModelName":"gemini-3.1-flash-image","imageTransformModelName":"gemini-3-pro-image","videoModelName":"veo-2.0-generate-001","ttsModelName":"gemini-2.5-flash-preview-tts","deprecatedTextModelNames":["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-flash-preview-04-17","gemini-2.5-flash-preview-05-20","gemini-2.5-flash-preview-09-2025","gemini-3-flash-preview","gemini-3.8-flash"],"deprecatedImageModelNames":["imagen-3.0-generate-001","imagen-3.0-generate-002"],"deprecatedGenerateImageModelNames":["gemini-2.5-flash-image-preview","gemini-2.5-flash-image","gemini-3.1-flash-image-preview"],"deprecatedImageTransformModelNames":["gemini-3-pro-image-preview-11-2025"]})</script><script data-bard-client-injected="true">(function() {
+  const OVERLAY_SELECTOR =
+    'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]';
+
+  function isVisibleOverlay(element) {
+    if (element.closest('[hidden], [aria-hidden="true"], [inert]')) {
+      return false;
+    }
+    if (window.getComputedStyle(element).visibility === 'hidden') {
+      return false;
+    }
+    for (let cur = element; cur; cur = cur.parentElement) {
+      if (window.getComputedStyle(cur).display === 'none') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function hasOpenOverlay() {
+    const candidates = document.querySelectorAll(OVERLAY_SELECTOR);
+    for (let i = 0; i < candidates.length; i++) {
+      if (isVisibleOverlay(candidates[i])) {
+        return true;
+      }
+    }
+    try {
+      if (document.querySelector('[popover]:popover-open')) {
+        return true;
+      }
+    } catch (e) {
+      // Ignore engines that do not support :popover-open.
+    }
+    return false;
+  }
+
+  function isNonEmptySearchInput(target) {
+    return (
+      Boolean(target) &&
+      target.tagName === 'INPUT' &&
+      typeof target.type === 'string' &&
+      target.type.toLowerCase() === 'search' &&
+      typeof target.value === 'string' &&
+      target.value.length > 0
+    );
+  }
+
+  function shouldIgnoreEscape(event) {
+    return (
+      event.key !== 'Escape' ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.isComposing ||
+      event.repeat ||
+      event.keyCode === 229 ||
+      isNonEmptySearchInput(event.target)
+    );
+  }
+
+  let shouldIgnoreCaptureState = false;
+
+  window.addEventListener(
+    'keydown',
+    function(event) {
+      if (event.key === 'Escape') {
+        shouldIgnoreCaptureState =
+          hasOpenOverlay() || isNonEmptySearchInput(event.target);
+      }
+    },
+    {capture: true},
+  );
+
+  window.addEventListener('keydown', function(event) {
+    if (
+      shouldIgnoreEscape(event) ||
+      event.defaultPrevented ||
+      shouldIgnoreCaptureState
+    ) {
+      return;
+    }
+    const wasBlockedOnCapture = shouldIgnoreCaptureState;
+    queueMicrotask(function() {
+      if (event.defaultPrevented || wasBlockedOnCapture) {
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({'type': 'escapeKey'}, '*');
+      }
+    });
+  });
+})();</script><script data-bard-client-injected="true">(function() {
+  function normalizeSlug(str) {
+    try {
+      return str
+        .trim()
+        .toLowerCase()
+        .replace(/[^p{L}p{N}s_-]/gu, '')
+        .replace(/s+/g, '-');
+    } catch (e) {
+      return str
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9s_-]/g, '')
+        .replace(/s+/g, '-');
+    }
+  }
+
+  function findTargetElement(hash) {
+    if (!hash || hash === '#') {
+      return null;
+    }
+    const rawId = hash.startsWith('#') ? hash.slice(1) : hash;
+    let decodedId = rawId;
+    try {
+      decodedId = decodeURIComponent(rawId);
+    } catch (e) {
+      // Ignore URI malformed errors.
+    }
+
+    // 1. Direct ID match (raw and decoded).
+    let target = document.getElementById(rawId) || document.getElementById(decodedId);
+    if (target) {
+      return target;
+    }
+
+    // 2. Name attribute match (<a name="...">).
+    try {
+      if (typeof CSS !== 'undefined' && CSS.escape) {
+        target =
+          document.querySelector('[name="' + CSS.escape(rawId) + '"]') ||
+          document.querySelector('[name="' + CSS.escape(decodedId) + '"]');
+      } else {
+        const namedElements = document.getElementsByName(rawId);
+        if (namedElements && namedElements.length > 0) {
+          return namedElements[0];
+        }
+      }
+    } catch (e) {
+      // Ignore querySelector syntax errors.
+    }
+    if (target) {
+      return target;
+    }
+
+    // 3. Match heading text by slug (for Markdown TOCs where headings lack explicit IDs).
+    const targetSlug = normalizeSlug(decodedId);
+    if (targetSlug) {
+      for (const heading of document.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+        if (normalizeSlug(heading.textContent || '') === targetSlug) {
+          return heading;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  document.addEventListener('click', function(event) {
+    const target = event.target;
+    const anchor = target && typeof target.closest === 'function' ? target.closest('a') : null;
+    if (!anchor) {
+      return;
+    }
+
+    const href = anchor.getAttribute('href');
+    if (
+      !href ||
+      href.trim().toLowerCase().startsWith('javascript:') ||
+      anchor.hasAttribute('download')
+    ) {
+      return;
+    }
+
+    // Check if the link is an in-page hash / anchor link.
+    if (href.startsWith('#')) {
+      event.preventDefault();
+      const targetElement = findTargetElement(href);
+      if (targetElement) {
+        targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
+      }
+      return;
+    }
+
+    // Check if the URL has the same origin/pathname but with a hash.
+    try {
+      const url = new URL(anchor.href, window.location.href);
+      if (
+        url.hash &&
+        url.origin === window.location.origin &&
+        url.pathname === window.location.pathname
+      ) {
+        event.preventDefault();
+        const targetElement = findTargetElement(url.hash);
+        if (targetElement) {
+          targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
+        }
+        return;
+      }
+    } catch (e) {
+      // Fall through if URL parsing fails.
+    }
+
+    // For all external or full navigation links, prevent iframe-level navigation
+    // (which breaks in AGSA WebView or sandboxed iframes) and ensure they open
+    // safely in a new tab/window.
+    if (anchor.target !== '_blank') {
+      event.preventDefault();
+      window.open(anchor.href, '_blank', 'noopener,noreferrer');
+    }
+  }, {capture: true});
+})();</script><script data-bard-client-injected="true">(function(){'use strict';function a(){window.parent.postMessage({type:"interaction"},"*")}window.addEventListener("click",a,{capture:!0,passive:!0});window.addEventListener("touchstart",a,{capture:!0,passive:!0});window.addEventListener("keydown",a,{capture:!0,passive:!0});}).call(this);
+</script><script data-bard-client-injected="true">(function() {
+  const originalConsoleLog = console.log;
+  const originalConsoleError = console.error;
+
+    /**
+   * Normalizes an error event or a promise rejection reason into a structured error object.
+   * @param {*} errorEventOrReason The error object or reason.
+   * @return {object} Structured error data { message, name, stack }.
+   */
+  function getErrorObject(errorEventOrReason) {
+    if (errorEventOrReason instanceof Error) {
+      return {
+        message: errorEventOrReason.message,
+        name: errorEventOrReason.name,
+        stack: errorEventOrReason.stack,
+      };
+    }
+    // Fallback for non-Error objects.
+    try {
+      return {
+        message: JSON.stringify(errorEventOrReason),
+        name: 'UnknownErrorType',
+        stack: null,
+      };
+    } catch (e) {
+      return {
+        message: String(errorEventOrReason),
+        name: 'UnknownErrorTypeNonStringifiable',
+        stack: null,
+      };
+    }
+  }
+
+  /**
+   * Converts an array of arguments (from log/error) into a single string.
+   * Handles Error objects specially to include their message and stack.
+   * @param {Array<*>} args - Arguments passed to console methods.
+   * @return {string} A string representation of the arguments.
+   */
+  function stringifyArgs(args) {
+    return args
+      .map((arg) => {
+        if (arg instanceof Error) {
+          const {message, stack} = arg;
+          return `Error: ${message}${stack ? ('\nStack: ' + stack) : ''}`;
+        }
+        if (typeof arg === 'object' && arg !== null) {
+          try {
+            return JSON.stringify(arg);
+          } catch (error) {
+            return '[Circular Object]';
+          }
+        } else {
+          return String(arg);
+        }
+      })
+      .join(' ');
+  }
+
+  console.log = function(...args) {
+    const logString = stringifyArgs(args);
+    window.parent.postMessage({ type: 'log', message: logString }, '*');
+    originalConsoleLog.apply(console, args);
+  };
+
+  console.error = function(...args) {
+    let errorData;
+    if (args.length > 0 && args[0] instanceof Error) {
+      const err = args[0];
+      // If the first arg is an Error, capture its details.
+      errorData = {
+        type: 'error',
+        source: 'CONSOLE_ERROR',
+        ...getErrorObject(err),
+        rawArgsString: stringifyArgs(args.slice(1)),
+        timestamp: new Date().toISOString(),
+      };
+    } else {
+      // If not an Error object, treat all args as a general error message.
+      errorData = {
+        type: 'error',
+        source: 'CONSOLE_ERROR',
+        message: stringifyArgs(args),
+        name: 'ConsoleLoggedError',
+        stack: null,
+        timestamp: new Date().toISOString(),
+      };
+    }
+    window.parent.postMessage(errorData, '*');
+    originalConsoleError.apply(console, args);
+  };
+
+  // Listen for global unhandled synchronous errors.
+  window.addEventListener('error', function(event) {
+    const errorDetails = event.error ? getErrorObject(event.error) : {
+      message: event.message,
+      name: 'GlobalError',
+      stack: null,
+      filename: event.filename,
+      lineno: event.lineno,
+      colno: event.colno,
+    };
+
+    window.parent.postMessage({
+      type: 'error',
+      source: 'global',
+      ...errorDetails,
+      message: errorDetails.message || event.message,
+      timestamp: new Date().toISOString(),
+    }, '*');
+  });
+
+  // Listen for unhandled promise rejections (asynchronous errors).
+  window.addEventListener('unhandledrejection', function(event) {
+    const errorDetails = getErrorObject(event.reason);
+
+    window.parent.postMessage({
+      type: 'error',
+      source: 'unhandledrejection',
+      ...errorDetails,
+      message: errorDetails.message || 'Unhandled Promise Rejection',
+      timestamp: new Date().toISOString(),
+    }, '*');
+  });
+
+})();</script><script data-bard-client-injected="true">((function(theme) {
+    function applyTheme(theme) {
+      const root = document.querySelector(':root');
+      if (root) {
+        root.dataset['theme'] = theme;
+      }
+    }
+
+    // Listen for messages from the parent window.
+    window.addEventListener("message", (event) => {
+      if (event.data && event.data.type === 'APPLY_THEME' && (event.data.theme === "light" || event.data.theme === "dark")) {
+        applyTheme(event.data.theme);
+      }
+    });
+
+    if (theme) {
+      applyTheme(theme);
+    }
+  }))("light")</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2026 Iran War Salvo-Cost Crisis &amp; Munition Depletion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FFFFFF;
+    --card-bg: #FFFFFF;
+    --text: #1B1C1D;
+    --text-secondary: #575B5F;
+    --line: #C4C7C5;
+    --grid: #E6E8EA;
+    --border: #DADCE0;
+    --row-hover: rgba(27, 28, 29, 0.035);
+    --note-bg: #F8F9FA;
+    --bar-red: #D93025;
+    --bar-mint: #81C995;
+    --bar-orange: #FA903E;
+    --bar-offensive: #A6A9AC;
+    --bar-precision: #C8CBCF;
+    --ref-line: #575B5F;
+    --tooltip-bg: #1B1C1D;
+    --tooltip-text: #FFFFFF;
+    --tooltip-muted: #C4C7C5;
+    --link: #1A73E8;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #141414;
+      --card-bg: #1C1D1E;
+      --text: #FFFFFF;
+      --text-secondary: #A2A9B0;
+      --line: #4A5050;
+      --grid: #292C2E;
+      --border: #36393C;
+      --row-hover: rgba(255, 255, 255, 0.045);
+      --note-bg: #1C1D1E;
+      --bar-red: #D93025;
+      --bar-mint: #81C995;
+      --bar-orange: #FA903E;
+      --bar-offensive: #7C8288;
+      --bar-precision: #656B70;
+      --ref-line: #A2A9B0;
+      --tooltip-bg: #26282A;
+      --tooltip-text: #FFFFFF;
+      --tooltip-muted: #A2A9B0;
+      --link: #8AB4F8;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #141414;
+    --card-bg: #1C1D1E;
+    --text: #FFFFFF;
+    --text-secondary: #A2A9B0;
+    --line: #4A5050;
+    --grid: #292C2E;
+    --border: #36393C;
+    --row-hover: rgba(255, 255, 255, 0.045);
+    --note-bg: #1C1D1E;
+    --bar-red: #D93025;
+    --bar-mint: #81C995;
+    --bar-orange: #FA903E;
+    --bar-offensive: #7C8288;
+    --bar-precision: #656B70;
+    --ref-line: #A2A9B0;
+    --tooltip-bg: #26282A;
+    --tooltip-text: #FFFFFF;
+    --tooltip-muted: #A2A9B0;
+    --link: #8AB4F8;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 18px 16px 14px;
+  }
+
+  /* Header */
+  .viz-title {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.28;
+    letter-spacing: -0.015em;
+    color: var(--text);
+    margin-bottom: 16px;
+  }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+
+  .kpi-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--bar-red);
+    border-radius: 4px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .kpi-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+  }
+
+  .kpi-value {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--bar-red);
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 4px;
+  }
+
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.3;
+  }
+
+  /* Panels */
+  .panel {
+    margin-bottom: 24px;
+  }
+
+  .panel-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+
+  .panel-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: -0.005em;
+  }
+
+  .panel-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-right: 6px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  .legend-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Chart Layout */
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+  }
+
+  .chart-grid-area {
+    position: relative;
+  }
+
+  .chart-row {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 4px;
+    border-radius: 3px;
+    cursor: default;
+    outline: none;
+  }
+
+  .chart-row:hover,
+  .chart-row:focus-visible {
+    background-color: var(--row-hover);
+  }
+
+  .row-label {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text);
+    text-align: right;
+    line-height: 1.25;
+    padding-right: 2px;
+  }
+
+  .row-label-sub {
+    color: var(--text-secondary);
+    font-weight: 400;
+  }
+
+  .bar-track {
+    position: relative;
+    height: 22px;
+    margin-right: 48px;
+    display: flex;
+    align-items: center;
+  }
+
+  .bar-fill {
+    height: 18px;
+    border-radius: 0 2px 2px 0;
+    position: relative;
+    z-index: 2;
+  }
+
+  .bar-val {
+    position: absolute;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    z-index: 3;
+    padding-left: 7px;
+  }
+
+  /* Background vertical gridlines aligned to bar-track */
+  .gridlines-layer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 236px; /* 4px row pad + 220px label + 12px gap */
+    right: 52px; /* 4px row pad + 48px bar-track margin-right */
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .gridline {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background-color: var(--grid);
+  }
+
+  .gridline.zero {
+    background-color: var(--line);
+  }
+
+  .ref-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: 1.5px dotted var(--ref-line);
+    z-index: 4;
+  }
+
+  /* Reference annotation header for Panel B */
+  .ref-header-row {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 12px;
+    padding: 0 4px 4px;
+  }
+
+  .ref-header-track {
+    position: relative;
+    height: 18px;
+    margin-right: 48px;
+  }
+
+  .ref-tag-left,
+  .ref-tag-right {
+    position: absolute;
+    top: 0;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    letter-spacing: 0.01em;
+  }
+
+  .ref-tag-left {
+    transform: translateX(-100%);
+    padding-right: 7px;
+  }
+
+  .ref-tag-right {
+    padding-left: 7px;
+  }
+
+  /* X-Axis Ticks */
+  .axis-row {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 12px;
+    padding: 6px 4px 0;
+  }
+
+  .axis-track {
+    position: relative;
+    height: 18px;
+    margin-right: 48px;
+    border-top: 1px solid var(--line);
+  }
+
+  .axis-tick {
+    position: absolute;
+    top: 4px;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .axis-tick.first {
+    transform: translateX(0);
+  }
+
+  .axis-tick.last {
+    transform: translateX(-100%);
+  }
+
+  /* DragonFire note */
+  .inline-note {
+    margin-top: 12px;
+    padding: 8px 11px;
+    background: var(--note-bg);
+    border-left: 3px solid var(--bar-mint);
+    border-radius: 0 3px 3px 0;
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.4;
+  }
+
+  .inline-note strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* Caption & Sources */
+  .caption {
+    font-size: 13px;
+    line-height: 1.52;
+    color: var(--text-secondary);
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+    margin-top: 4px;
+  }
+
+  .caption b, .caption strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .sources {
+    margin-top: 8px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+
+  .sources a {
+    color: var(--link);
+    text-decoration: none;
+  }
+
+  .sources a:hover {
+    text-decoration: underline;
+  }
+
+  /* Tooltip */
+  .tooltip {
+    position: fixed;
+    z-index: 1000;
+    pointer-events: none;
+    background: var(--tooltip-bg);
+    color: var(--tooltip-text);
+    border-radius: 5px;
+    padding: 9px 11px;
+    font-size: 12px;
+    line-height: 1.4;
+    max-width: 270px;
+    opacity: 0;
+    visibility: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .tooltip.visible {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .tt-title {
+    font-weight: 700;
+    font-size: 12.5px;
+    margin-bottom: 3px;
+  }
+
+  .tt-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--tooltip-muted);
+    margin-bottom: 6px;
+  }
+
+  .tt-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .tt-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 2px;
+  }
+
+  .tt-key {
+    color: var(--tooltip-muted);
+  }
+
+  .tt-val {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  /* Responsive mobile adjustments */
+  @media (max-width: 600px) {
+    .container {
+      padding: 14px 12px 12px;
+    }
+
+    .viz-title {
+      font-size: 17.5px;
+    }
+
+    .kpi-grid {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .kpi-card {
+      padding: 10px 12px;
+    }
+
+    .kpi-value {
+      font-size: 24px;
+    }
+
+    .chart-row {
+      grid-template-columns: 1fr;
+      gap: 3px;
+      padding: 6px 2px;
+    }
+
+    .row-label {
+      text-align: left;
+      font-size: 12px;
+      padding-right: 0;
+    }
+
+    .bar-track {
+      margin-right: 54px;
+      height: 20px;
+    }
+
+    .bar-fill {
+      height: 16px;
+    }
+
+    .gridlines-layer {
+      left: 2px;
+      right: 56px;
+    }
+
+    .ref-header-row {
+      grid-template-columns: 1fr;
+      padding: 0 2px 4px;
+    }
+
+    .ref-header-spacer {
+      display: none;
+    }
+
+    .ref-header-track {
+      margin-right: 54px;
+    }
+
+    .axis-row {
+      grid-template-columns: 1fr;
+      padding: 4px 2px 0;
+    }
+
+    .axis-spacer {
+      display: none;
+    }
+
+    .axis-track {
+      margin-right: 54px;
+    }
+  }
+</style>
+<script>
+  (function() {
+    var root = document.documentElement;
+    function applyTheme(t) {
+      if (t === 'dark' || t === 'light') {
+        root.setAttribute('data-theme', t);
+      }
+    }
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    applyTheme(mq.matches ? 'dark' : 'light');
+    if (mq.addEventListener) {
+      mq.addEventListener('change', function(e) {
+        if (!root.dataset.themeLocked) {
+          applyTheme(e.matches ? 'dark' : 'light');
+        }
+      });
+    }
+    window.addEventListener('message', function(event) {
+      if (event.data && (event.data.theme === 'light' || event.data.theme === 'dark')) {
+        root.dataset.themeLocked = 'true';
+        applyTheme(event.data.theme);
+      }
+    });
+  })();
+</script>
+</head>
+<body style="overflow: hidden;">
+  <div class="container">
+    <h1 class="viz-title">Sixteen Days of the 2026 Iran War Depleted Up to 60% of Regional Interceptor Stocks Amid a 110x Cost Disadvantage</h1>
+
+    <!-- Top Row: 3 KPI Hero Cards -->
+    <section class="kpi-grid" id="kpi-grid" aria-label="Key Crisis Metrics"><div class="kpi-card"><div class="kpi-label">PAC-3 vs. Shahed Cost Ratio</div><div class="kpi-value">110x</div><div class="kpi-sub">Midpoint ($3.85M vs $35k)</div></div><div class="kpi-card"><div class="kpi-label">16-Day Gulf PAC-3 Burn</div><div class="kpi-value">2.07 yrs</div><div class="kpi-sub">1,285 fired vs 620/yr 2025 output</div></div><div class="kpi-card"><div class="kpi-label">Combined THAAD Depleted</div><div class="kpi-value">45.5%</div><div class="kpi-sub">340 of 748 pre-war stock</div></div></section>
+
+    <!-- Panel A: Munition Depletion % -->
+    <section class="panel" aria-labelledby="panel-a-title">
+      <div class="panel-header">
+        <h2 class="panel-title" id="panel-a-title"><span class="panel-tag">Panel A</span>Estimated Pre-War Munition Stock Depleted in First 16 Days of 2026 Iran War (%)</h2>
+        <div class="legend" aria-label="Munition Role Legend">
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--bar-red);"></span>Defensive Interceptor</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--bar-offensive);"></span>Offensive Strike Munition</span>
+        </div>
+      </div>
+      <div class="chart-wrap" id="panel-a-chart"><div class="chart-grid-area"><div class="gridlines-layer"><div class="gridline zero" style="left: 0%;"></div><div class="gridline" style="left: 14.2857%;"></div><div class="gridline" style="left: 28.5714%;"></div><div class="gridline" style="left: 42.8571%;"></div><div class="gridline" style="left: 57.1429%;"></div><div class="gridline" style="left: 71.4286%;"></div><div class="gridline" style="left: 85.7143%;"></div><div class="gridline" style="left: 100%;"></div></div><div class="chart-row" tabindex="0" aria-label="THAAD (Gulf Partners): 60.0% depleted (120 / 200)"><div class="row-label">THAAD <span class="row-label-sub">(Gulf Partners)</span></div><div class="bar-track"><div class="bar-fill" style="width:85.714%; background:var(--bar-red);"></div><span class="bar-val" style="left:85.714%;">60.0%</span></div></div><div class="chart-row" tabindex="0" aria-label="Blue Sparrow ALBM (Israel): 56.0% depleted (56 / 100)"><div class="row-label">Blue Sparrow ALBM <span class="row-label-sub">(Israel)</span></div><div class="bar-track"><div class="bar-fill" style="width:80.000%; background:var(--bar-offensive);"></div><span class="bar-val" style="left:80.000%;">56.0%</span></div></div><div class="chart-row" tabindex="0" aria-label="THAAD (Israel): 45.8% depleted (22 / 48)"><div class="row-label">THAAD <span class="row-label-sub">(Israel)</span></div><div class="bar-track"><div class="bar-fill" style="width:65.429%; background:var(--bar-red);"></div><span class="bar-val" style="left:65.429%;">45.8%</span></div></div><div class="chart-row" tabindex="0" aria-label="THAAD (U.S.): 39.6% depleted (198 / 500)"><div class="row-label">THAAD <span class="row-label-sub">(U.S.)</span></div><div class="bar-track"><div class="bar-fill" style="width:56.571%; background:var(--bar-red);"></div><span class="bar-val" style="left:56.571%;">39.6%</span></div></div><div class="chart-row" tabindex="0" aria-label="Patriot PAC-3 (Gulf Partners): 32.1% depleted (1,285 / 4,000)"><div class="row-label">Patriot PAC-3 <span class="row-label-sub">(Gulf Partners)</span></div><div class="bar-track"><div class="bar-fill" style="width:45.857%; background:var(--bar-red);"></div><span class="bar-val" style="left:45.857%;">32.1%</span></div></div><div class="chart-row" tabindex="0" aria-label="GBU-57 MOP (U.S.): 32.0% depleted (32% of stock)"><div class="row-label">GBU-57 MOP <span class="row-label-sub">(U.S.)</span></div><div class="bar-track"><div class="bar-fill" style="width:45.714%; background:var(--bar-offensive);"></div><span class="bar-val" style="left:45.714%;">32.0%</span></div></div><div class="chart-row" tabindex="0" aria-label="JASSM / JASSM-ER (U.S.): 26.1% depleted (912 / 3,500)"><div class="row-label">JASSM / JASSM-ER <span class="row-label-sub">(U.S.)</span></div><div class="bar-track"><div class="bar-fill" style="width:37.286%; background:var(--bar-offensive);"></div><span class="bar-val" style="left:37.286%;">26.1%</span></div></div><div class="chart-row" tabindex="0" aria-label="SM-2 / SM-3 / SM-6 (U.S. Navy): 17.2% depleted (431 / 2,500)"><div class="row-label">SM-2 / SM-3 / SM-6 <span class="row-label-sub">(U.S. Navy)</span></div><div class="bar-track"><div class="bar-fill" style="width:24.571%; background:var(--bar-red);"></div><span class="bar-val" style="left:24.571%;">17.2%</span></div></div><div class="chart-row" tabindex="0" aria-label="Tomahawk TLAM (U.S.): 16.7% depleted (535 / 3,200)"><div class="row-label">Tomahawk TLAM <span class="row-label-sub">(U.S.)</span></div><div class="bar-track"><div class="bar-fill" style="width:23.857%; background:var(--bar-offensive);"></div><span class="bar-val" style="left:23.857%;">16.7%</span></div></div></div><div class="axis-row"><div class="axis-spacer"></div><div class="axis-track"><span class="axis-tick first" style="left: 0%;">0%</span><span class="axis-tick" style="left: 14.2857%;">10%</span><span class="axis-tick" style="left: 28.5714%;">20%</span><span class="axis-tick" style="left: 42.8571%;">30%</span><span class="axis-tick" style="left: 57.1429%;">40%</span><span class="axis-tick" style="left: 71.4286%;">50%</span><span class="axis-tick" style="left: 85.7143%;">60%</span><span class="axis-tick last" style="left: 100%;">70%</span></div></div></div>
+    </section>
+
+    <!-- Panel B: Log-Scale Unit Cost Spectrum -->
+    <section class="panel" aria-labelledby="panel-b-title">
+      <div class="panel-header">
+        <h2 class="panel-title" id="panel-b-title"><span class="panel-tag">Panel B</span>Unit Cost Spectrum: Legacy Defense vs. Saturation Offense vs. Rebalanced Defense (USD, Log Scale)</h2>
+        <div class="legend" aria-label="System Category Legend">
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--bar-mint);"></span>Rebalanced Defense</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--bar-orange);"></span>Offensive Saturation</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--bar-precision);"></span>Precision Munition</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--bar-red);"></span>Legacy Exquisite Defense</span>
+        </div>
+      </div>
+      <div class="chart-wrap" id="panel-b-chart"><div class="ref-header-row"><div class="ref-header-spacer"></div><div class="ref-header-track"><span class="ref-tag-left" style="left:42.474%;">← Attritable (&lt;$50k)</span><span class="ref-tag-right" style="left:42.474%;">Exquisite / High-Cost →</span></div></div><div class="chart-grid-area"><div class="gridlines-layer"><div class="gridline zero" style="left: 0%;"></div><div class="gridline" style="left: 25%;"></div><div class="gridline" style="left: 50%;"></div><div class="gridline" style="left: 75%;"></div><div class="gridline" style="left: 100%;"></div><div class="ref-line" style="left: 42.474%;"></div></div><div class="chart-row" tabindex="0" aria-label="Sting Interceptor Drone (Defense): $2,500 (Rebalanced Defense)"><div class="row-label">Sting Interceptor Drone <span class="row-label-sub">(Defense)</span></div><div class="bar-track"><div class="bar-fill" style="width:9.949%; background:var(--bar-mint);"></div><span class="bar-val" style="left:9.949%;">$2,500</span></div></div><div class="chart-row" tabindex="0" aria-label="Shahed-136 OWA Drone (Offense, midpoint): $35,000 (Offensive Saturation)"><div class="row-label">Shahed-136 OWA Drone <span class="row-label-sub">(Offense, midpoint)</span></div><div class="bar-track"><div class="bar-fill" style="width:38.602%; background:var(--bar-orange);"></div><span class="bar-val" style="left:38.602%;">$35,000</span></div></div><div class="chart-row" tabindex="0" aria-label="GLSDB Guided Bomb (Offense): $40,000 (Precision Munition)"><div class="row-label">GLSDB Guided Bomb <span class="row-label-sub">(Offense)</span></div><div class="bar-track"><div class="bar-fill" style="width:40.051%; background:var(--bar-precision);"></div><span class="bar-val" style="left:40.051%;">$40,000</span></div></div><div class="chart-row" tabindex="0" aria-label="M982 Excalibur Shell (Offense): $100,000 (Precision Munition)"><div class="row-label">M982 Excalibur Shell <span class="row-label-sub">(Offense)</span></div><div class="bar-track"><div class="bar-fill" style="width:50.000%; background:var(--bar-precision);"></div><span class="bar-val" style="left:50.000%;">$100,000</span></div></div><div class="chart-row" tabindex="0" aria-label="GMLRS Rocket (Offense): $160,000 (Precision Munition)"><div class="row-label">GMLRS Rocket <span class="row-label-sub">(Offense)</span></div><div class="bar-track"><div class="bar-fill" style="width:55.103%; background:var(--bar-precision);"></div><span class="bar-val" style="left:55.103%;">$160,000</span></div></div><div class="chart-row" tabindex="0" aria-label="Patriot PAC-3 MSE (Defense, midpoint): $3.85M (Legacy Exquisite Defense)"><div class="row-label">Patriot PAC-3 MSE <span class="row-label-sub">(Defense, midpoint)</span></div><div class="bar-track"><div class="bar-fill" style="width:89.637%; background:var(--bar-red);"></div><span class="bar-val" style="left:89.637%;">$3.85M</span></div></div></div><div class="axis-row"><div class="axis-spacer"></div><div class="axis-track"><span class="axis-tick first" style="left: 0%;">$1k</span><span class="axis-tick" style="left: 25%;">$10k</span><span class="axis-tick" style="left: 50%;">$100k</span><span class="axis-tick" style="left: 75%;">$1M</span><span class="axis-tick last" style="left: 100%;">$10M</span></div></div></div>
+      <div class="inline-note">
+        <strong>Directed-Energy Benchmark (Off-Scale):</strong> The UK <strong>DragonFire</strong> laser system (slated for Royal Navy Type 45 destroyers from 2027) targets roughly <strong>£10 per shot</strong>—two orders of magnitude below the $1,000 axis floor.
+      </div>
+    </section>
+
+    <!-- Caption & Sources -->
+    <p class="caption">
+      Estimated pre-war munition depletion across the opening 16 days of the 2026 Iran War reveals acute vulnerability in high-end air defense magazines: Gulf partners alone fired <b>1,285 Patriot PAC-3 interceptors</b>—more than double Lockheed Martin's entire 2025 global output of 620 PAC-3 MSE missiles. Pairing a <b>$3.7M–$4.0M PAC-3 MSE</b> against a <b>$20k–$50k Shahed-136</b> yields a 110x midpoint cost advantage for the attacker, whereas <b>$2,500 interceptor drones</b> invert the exchange ratio by 4x–20x in the defender's favor (UK DragonFire lasers target roughly £10 per shot).
+    </p>
+    <p class="sources">
+      <strong>Data sources:</strong>
+      <a href="https://infogram.com/iran-war-2026-munition-stock-depletion-after-16-days-1h0n25o0gv79l4p" target="_blank" rel="noopener noreferrer">RUSI / Payne Institute for Public Policy</a>;
+      <a href="https://quwa.org/iran/military-news-iran/us-iran-war-2026-operation-epic-fury-the-strait-of-hormuz-crisis-and-the-limits-of-american-air-power/" target="_blank" rel="noopener noreferrer">Quwa</a>;
+      <a href="https://defencearabia.com/en/patriot-pac-3-production-bottleneck-en/" target="_blank" rel="noopener noreferrer">Defence Arabia (Lockheed Martin deliveries)</a>;
+      <a href="https://migflug.com/afterburner/es/how-counter-drone-system-works-detect-track-defeat-c-uas/" target="_blank" rel="noopener noreferrer">MigFlug</a>;
+      <a href="https://www.defenseone.com/threats/2024/04/another-us-precision-guided-weapon-falls-prey-russian-electronic-warfare-us-says/396141/" target="_blank" rel="noopener noreferrer">Defense One</a>.
+    </p>
+  </div>
+
+  <!-- Shared Floating Tooltip -->
+  <div class="tooltip" id="tooltip" role="tooltip" aria-hidden="true"></div>
+
+  <script>
+    (function() {
+      // 1. Grounded Data Specification
+      var kpis = [
+        {
+          label: 'PAC-3 vs. Shahed Cost Ratio',
+          value: '110x',
+          sub: 'Midpoint ($3.85M vs $35k)'
+        },
+        {
+          label: '16-Day Gulf PAC-3 Burn',
+          value: '2.07 yrs',
+          sub: '1,285 fired vs 620/yr 2025 output'
+        },
+        {
+          label: 'Combined THAAD Depleted',
+          value: '45.5%',
+          sub: '340 of 748 pre-war stock'
+        }
+      ];
+
+      var depletion = [
+        { system: 'THAAD (Gulf Partners)', pct: 60.0, expended: '120 / 200', role: 'Defensive' },
+        { system: 'Blue Sparrow ALBM (Israel)', pct: 56.0, expended: '56 / 100', role: 'Offensive' },
+        { system: 'THAAD (Israel)', pct: 45.8, expended: '22 / 48', role: 'Defensive' },
+        { system: 'THAAD (U.S.)', pct: 39.6, expended: '198 / 500', role: 'Defensive' },
+        { system: 'Patriot PAC-3 (Gulf Partners)', pct: 32.1, expended: '1,285 / 4,000', role: 'Defensive' },
+        { system: 'GBU-57 MOP (U.S.)', pct: 32.0, expended: '32% of stock', role: 'Offensive' },
+        { system: 'JASSM / JASSM-ER (U.S.)', pct: 26.1, expended: '912 / 3,500', role: 'Offensive' },
+        { system: 'SM-2 / SM-3 / SM-6 (U.S. Navy)', pct: 17.2, expended: '431 / 2,500', role: 'Defensive' },
+        { system: 'Tomahawk TLAM (U.S.)', pct: 16.7, expended: '535 / 3,200', role: 'Offensive' }
+      ];
+
+      var unitCosts = [
+        {
+          system: 'Sting Interceptor Drone (Defense)',
+          usd: 2500,
+          label: '$2,500',
+          range: '~$2,500',
+          ratio: '0.07x (4x–20x defender advantage vs. $10k–$50k Shahed)',
+          category: 'Rebalanced Defense'
+        },
+        {
+          system: 'Shahed-136 OWA Drone (Offense, midpoint)',
+          usd: 35000,
+          label: '$35,000',
+          range: '$20,000–$50,000',
+          ratio: '1.0x (Offensive saturation baseline)',
+          category: 'Offensive Saturation'
+        },
+        {
+          system: 'GLSDB Guided Bomb (Offense)',
+          usd: 40000,
+          label: '$40,000',
+          range: '~$40,000',
+          ratio: '1.14x vs. Shahed midpoint',
+          category: 'Precision Munition'
+        },
+        {
+          system: 'M982 Excalibur Shell (Offense)',
+          usd: 100000,
+          label: '$100,000',
+          range: 'Up to $100,000',
+          ratio: '2.86x vs. Shahed midpoint',
+          category: 'Precision Munition'
+        },
+        {
+          system: 'GMLRS Rocket (Offense)',
+          usd: 160000,
+          label: '$160,000',
+          range: '~$160,000',
+          ratio: '4.57x vs. Shahed midpoint',
+          category: 'Precision Munition'
+        },
+        {
+          system: 'Patriot PAC-3 MSE (Defense, midpoint)',
+          usd: 3850000,
+          label: '$3.85M',
+          range: '$3.7M–$4.0M',
+          ratio: '110.0x midpoint (74x–200x attacker advantage)',
+          category: 'Legacy Exquisite Defense'
+        }
+      ];
+
+      // 2. Render KPI Cards
+      var kpiGrid = document.getElementById('kpi-grid');
+      kpis.forEach(function(k) {
+        var card = document.createElement('div');
+        card.className = 'kpi-card';
+        card.innerHTML =
+          '<div class="kpi-label">' + k.label + '</div>' +
+          '<div class="kpi-value">' + k.value + '</div>' +
+          '<div class="kpi-sub">' + k.sub + '</div>';
+        kpiGrid.appendChild(card);
+      });
+
+      // Tooltip helpers
+      var tooltip = document.getElementById('tooltip');
+      function showTooltip(html, evt) {
+        tooltip.innerHTML = html;
+        tooltip.classList.add('visible');
+        tooltip.setAttribute('aria-hidden', 'false');
+        positionTooltip(evt);
+      }
+
+      function positionTooltip(evt) {
+        var pad = 14;
+        var vw = window.innerWidth;
+        var vh = window.innerHeight;
+        var rect = tooltip.getBoundingClientRect();
+        var x, y;
+        if (evt && typeof evt.clientX === 'number') {
+          x = evt.clientX + pad;
+          y = evt.clientY - rect.height / 2;
+        } else if (evt && evt.target) {
+          var tRect = evt.target.getBoundingClientRect();
+          x = tRect.left + tRect.width / 2 - rect.width / 2;
+          y = tRect.top - rect.height - 8;
+        } else {
+          return;
+        }
+        if (x + rect.width > vw - 10) {
+          x = (evt && typeof evt.clientX === 'number') ? evt.clientX - rect.width - pad : vw - rect.width - 10;
+        }
+        if (x < 8) x = 8;
+        if (y + rect.height > vh - 10) y = vh - rect.height - 10;
+        if (y < 8) y = 8;
+        tooltip.style.left = x + 'px';
+        tooltip.style.top = y + 'px';
+      }
+
+      function hideTooltip() {
+        tooltip.classList.remove('visible');
+        tooltip.setAttribute('aria-hidden', 'true');
+      }
+
+      function splitLabel(text) {
+        var idx = text.indexOf(' (');
+        if (idx === -1) return text;
+        return text.slice(0, idx) + ' <span class="row-label-sub">' + text.slice(idx + 1) + '</span>';
+      }
+
+      // 3. Render Panel A (0% to 70% linear scale)
+      (function renderPanelA() {
+        var container = document.getElementById('panel-a-chart');
+        var maxPct = 70;
+        var ticks = [0, 10, 20, 30, 40, 50, 60, 70];
+
+        var gridArea = document.createElement('div');
+        gridArea.className = 'chart-grid-area';
+
+        var gridLayer = document.createElement('div');
+        gridLayer.className = 'gridlines-layer';
+        ticks.forEach(function(t) {
+          var gl = document.createElement('div');
+          gl.className = 'gridline' + (t === 0 ? ' zero' : '');
+          gl.style.left = (t / maxPct * 100) + '%';
+          gridLayer.appendChild(gl);
+        });
+        gridArea.appendChild(gridLayer);
+
+        depletion.forEach(function(d) {
+          var widthPct = (d.pct / maxPct) * 100;
+          var colorVar = d.role === 'Defensive' ? 'var(--bar-red)' : 'var(--bar-offensive)';
+          var roleFull = d.role === 'Defensive' ? 'Defensive Interceptor' : 'Offensive Strike Munition';
+
+          var row = document.createElement('div');
+          row.className = 'chart-row';
+          row.setAttribute('tabindex', '0');
+          row.setAttribute('aria-label', d.system + ': ' + d.pct.toFixed(1) + '% depleted (' + d.expended + ')');
+
+          row.innerHTML =
+            '<div class="row-label">' + splitLabel(d.system) + '</div>' +
+            '<div class="bar-track">' +
+              '<div class="bar-fill" style="width:' + widthPct.toFixed(3) + '%; background:' + colorVar + ';"></div>' +
+              '<span class="bar-val" style="left:' + widthPct.toFixed(3) + '%;">' + d.pct.toFixed(1) + '%</span>' +
+            '</div>';
+
+          var ttHtml =
+            '<div class="tt-title">' + d.system + '</div>' +
+            '<div class="tt-badge"><span class="tt-dot" style="background:' + colorVar + ';"></span>' + roleFull + '</div>' +
+            '<div class="tt-row"><span class="tt-key">16-Day Depletion</span><span class="tt-val">' + d.pct.toFixed(1) + '%</span></div>' +
+            '<div class="tt-row"><span class="tt-key">Expended / Pre-War</span><span class="tt-val">' + d.expended + '</span></div>';
+
+          row.addEventListener('mouseenter', function(e) { showTooltip(ttHtml, e); });
+          row.addEventListener('mousemove', positionTooltip);
+          row.addEventListener('mouseleave', hideTooltip);
+          row.addEventListener('focus', function(e) { showTooltip(ttHtml, e); });
+          row.addEventListener('blur', hideTooltip);
+
+          gridArea.appendChild(row);
+        });
+
+        container.appendChild(gridArea);
+
+        var axisRow = document.createElement('div');
+        axisRow.className = 'axis-row';
+        var spacer = document.createElement('div');
+        spacer.className = 'axis-spacer';
+        var axisTrack = document.createElement('div');
+        axisTrack.className = 'axis-track';
+        ticks.forEach(function(t, i) {
+          var tk = document.createElement('span');
+          tk.className = 'axis-tick' + (i === 0 ? ' first' : (i === ticks.length - 1 ? ' last' : ''));
+          tk.style.left = (t / maxPct * 100) + '%';
+          tk.textContent = t + '%';
+          axisTrack.appendChild(tk);
+        });
+        axisRow.appendChild(spacer);
+        axisRow.appendChild(axisTrack);
+        container.appendChild(axisRow);
+      })();
+
+      // 4. Render Panel B ($1,000 to $10,000,000 log10 scale)
+      (function renderPanelB() {
+        var container = document.getElementById('panel-b-chart');
+        var minLog = 3; // $1k
+        var maxLog = 7; // $10M
+        var spanLog = maxLog - minLog;
+        var ticks = [
+          { log: 3, label: '$1k' },
+          { log: 4, label: '$10k' },
+          { log: 5, label: '$100k' },
+          { log: 6, label: '$1M' },
+          { log: 7, label: '$10M' }
+        ];
+        var refPct = ((Math.log10(50000) - minLog) / spanLog) * 100; // 42.474%
+
+        var categoryColor = {
+          'Rebalanced Defense': 'var(--bar-mint)',
+          'Offensive Saturation': 'var(--bar-orange)',
+          'Precision Munition': 'var(--bar-precision)',
+          'Legacy Exquisite Defense': 'var(--bar-red)'
+        };
+
+        // Reference callout header above bars
+        var refHeader = document.createElement('div');
+        refHeader.className = 'ref-header-row';
+        refHeader.innerHTML =
+          '<div class="ref-header-spacer"></div>' +
+          '<div class="ref-header-track">' +
+            '<span class="ref-tag-left" style="left:' + refPct.toFixed(3) + '%;">&larr; Attritable (&lt;$50k)</span>' +
+            '<span class="ref-tag-right" style="left:' + refPct.toFixed(3) + '%;">Exquisite / High-Cost &rarr;</span>' +
+          '</div>';
+        container.appendChild(refHeader);
+
+        var gridArea = document.createElement('div');
+        gridArea.className = 'chart-grid-area';
+
+        var gridLayer = document.createElement('div');
+        gridLayer.className = 'gridlines-layer';
+        ticks.forEach(function(t) {
+          var gl = document.createElement('div');
+          gl.className = 'gridline' + (t.log === minLog ? ' zero' : '');
+          gl.style.left = ((t.log - minLog) / spanLog * 100) + '%';
+          gridLayer.appendChild(gl);
+        });
+
+        // Subtle dotted reference marker at $50k
+        var refLine = document.createElement('div');
+        refLine.className = 'ref-line';
+        refLine.style.left = refPct.toFixed(3) + '%';
+        gridLayer.appendChild(refLine);
+
+        gridArea.appendChild(gridLayer);
+
+        unitCosts.forEach(function(d) {
+          var widthPct = ((Math.log10(d.usd) - minLog) / spanLog) * 100;
+          var colorVar = categoryColor[d.category] || 'var(--bar-precision)';
+
+          var row = document.createElement('div');
+          row.className = 'chart-row';
+          row.setAttribute('tabindex', '0');
+          row.setAttribute('aria-label', d.system + ': ' + d.label + ' (' + d.category + ')');
+
+          row.innerHTML =
+            '<div class="row-label">' + splitLabel(d.system) + '</div>' +
+            '<div class="bar-track">' +
+              '<div class="bar-fill" style="width:' + widthPct.toFixed(3) + '%; background:' + colorVar + ';"></div>' +
+              '<span class="bar-val" style="left:' + widthPct.toFixed(3) + '%;">' + d.label + '</span>' +
+            '</div>';
+
+          var ttHtml =
+            '<div class="tt-title">' + d.system + '</div>' +
+            '<div class="tt-badge"><span class="tt-dot" style="background:' + colorVar + ';"></span>' + d.category + '</div>' +
+            '<div class="tt-row"><span class="tt-key">Reported Cost</span><span class="tt-val">' + d.range + '</span></div>' +
+            '<div class="tt-row"><span class="tt-key">vs. Shahed-136</span><span class="tt-val">' + d.ratio + '</span></div>';
+
+          row.addEventListener('mouseenter', function(e) { showTooltip(ttHtml, e); });
+          row.addEventListener('mousemove', positionTooltip);
+          row.addEventListener('mouseleave', hideTooltip);
+          row.addEventListener('focus', function(e) { showTooltip(ttHtml, e); });
+          row.addEventListener('blur', hideTooltip);
+
+          gridArea.appendChild(row);
+        });
+
+        container.appendChild(gridArea);
+
+        var axisRow = document.createElement('div');
+        axisRow.className = 'axis-row';
+        var spacer = document.createElement('div');
+        spacer.className = 'axis-spacer';
+        var axisTrack = document.createElement('div');
+        axisTrack.className = 'axis-track';
+        ticks.forEach(function(t, i) {
+          var tk = document.createElement('span');
+          tk.className = 'axis-tick' + (i === 0 ? ' first' : (i === ticks.length - 1 ? ' last' : ''));
+          tk.style.left = ((t.log - minLog) / spanLog * 100) + '%';
+          tk.textContent = t.label;
+          axisTrack.appendChild(tk);
+        });
+        axisRow.appendChild(spacer);
+        axisRow.appendChild(axisTrack);
+        container.appendChild(axisRow);
+      })();
+    })();
+  </script>
+
+</body></html>

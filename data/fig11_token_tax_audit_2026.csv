@@ -1,0 +1,8 @@
+Model_Tokenizer,Low_Resource_Tokens_Per_Word,English_Tokens_Per_Word,Tokenization_Premium_x,Quadratic_Attention_Penalty_x,Effective_Context_Capacity_Pct_of_English,Syllable_Aksharas_Split_Pct
+GPT-2,13.32,1.23,9.72,94.5,10.3,100
+Llama 3 (3.1/3.2),8.14,1.24,5.91,34.9,16.9,93
+Qwen 2.5,7.12,1.26,5.1,26.0,19.6,81
+Gemma 2,3.7,1.23,2.71,7.3,36.9,39
+Mistral Tekken,2.77,1.27,1.97,3.9,50.8,31
+Gemma 3,1.68,1.24,1.22,1.5,82.0,7
+Indic-Tuned Compact LLM,1.62,1.24,1.18,1.4,84.7,11

@@ -1,0 +1,16 @@
+Panel,Item,Value,Unit,Source
+A,Russia 122/152mm (Est. 2025/26),4.2,Million rounds/yr,Atlas Institute / CEPA
+A,US + EU Combined (End-2026 Midpoint),2.28,Million rounds/yr (2.10-2.46M),CES Intelligence / CEPA
+A,EU 155mm ASAP Target,2.0,Million rounds/yr,EU Commission
+A,EU 155mm (End-2026 Midpoint),1.65,Million rounds/yr (1.50-1.80M),CEPA
+A,US 155mm Original Target,1.2,Million rounds/yr,U.S. Army
+A,US 155mm (End-2026 Midpoint),0.63,Million rounds/yr (0.60-0.66M),U.S. DoD IG
+A,US 155mm (Mar 2026 IG Actual),0.43,Million rounds/yr,U.S. DoD IG
+B,Gallium Refining (China Share),99.5,% global share (99-100%),CFR / USGS
+B,Permanent Magnets HREE (China Share),94.0,% global share,CFR / IEA
+B,Rare Earth Refining Overall (China Share),91.0,% global share,CFR / IEA
+B,Battery Cathode Material CAM (China Share),87.0,% global share,CFR / IEA
+B,Global Drone Ecosystem (China Share),85.0,% global share (80-90%),CSIS / CFR
+B,Lithium-Ion Batteries (China Share),80.0,%+ global share,IEA
+B,Cobalt Refining (China Share),76.0,% global share,IEA / USGS
+B,EU Nitrocellulose Cotton Linters (China Share),70.0,%+ global share,CEPA
