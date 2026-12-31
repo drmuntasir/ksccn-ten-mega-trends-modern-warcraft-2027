@@ -23,7 +23,7 @@ This KSCCN foresight working paper, published on 31 December 2026, identifies an
 
 The PDF is the published file, byte for byte.
 
-**Related papers:** **[Sovereign Statecraft in the Neural Age: A Comprehensive KSCCN Mega Trends Paper (2027–2035)](https://github.com/drmuntasir/ksccn-sovereign-statecraft-neural-age-mega-trends)** ([DOI 10.5281/zenodo.25755330](https://doi.org/10.5281/zenodo.25755330)); **[Ten Mega Predictions for Technology: A KSCCN foresight paper drawn from the author's enquiries across sovereign AI, quantum security, trade, energy and cognitive statecraft](https://github.com/drmuntasir/ksccn-ten-mega-predictions-technology)** ([DOI 10.5281/zenodo.25754688](https://doi.org/10.5281/zenodo.25754688)).
+**Related papers:** **[Sovereign Statecraft in the Neural Age: A Comprehensive KSCCN Mega Trends Paper (2027–2035)](https://github.com/drmuntasir/ksccn-sovereign-statecraft-neural-age-mega-trends)** ([DOI 10.5281/zenodo.25755330](https://doi.org/10.5281/zenodo.25755330)); **[Ten Mega Predictions for Technology: A KSCCN foresight paper drawn from the author's enquiries across sovereign AI, quantum security, trade, energy and cognitive statecraft](https://github.com/drmuntasir/ksccn-ten-mega-predictions-technology)** ([DOI 10.5281/zenodo.25754688](https://doi.org/10.5281/zenodo.25754688)); **[Cognitive Warfare in 2027: Sovereign Orientation, Agentic Programmability, and the Post-Westphalian Architecture of Sense-Making](https://github.com/drmuntasir/ksccn-cognitive-warfare-2027)** ([DOI 10.5281/zenodo.25820612](https://doi.org/10.5281/zenodo.25820612)).
 
 ## Contents
 
